@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="{% static 'css/clientes/cliente.css' %}">
   <link rel="stylesheet" href="{% static 'css/clientes/cliente_shell.css' %}">
   <link rel="stylesheet" href="{% static 'css/administrador/perfil-modal.css' %}">
+  <link rel="stylesheet" href="{% static 'css/feedback.css' %}?v=1">
 
   <style>
     .ht-notif { position: relative; display: flex; align-items: center; }
@@ -156,17 +157,16 @@
 
     <div class="cl-content">
       {% if messages %}
-      <div class="mb-3">
+      {# Los mensajes de Django los dibuja HT.flash() (static/js/feedback.js) como avisos flotantes #}
+      <script type="application/json" id="ht-flash">[{% for message in messages %}{"tag":"{{ message.tags|escapejs }}","text":"{{ message|escapejs }}"}{% if not forloop.last %},{% endif %}{% endfor %}]</script>
+      <noscript>
         {% for message in messages %}
-        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show shadow-sm" role="alert" style="border-radius:10px;">
-          {{ message }}
-          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <div class="ht-fb ht-fb--inline ht-fb--{% if message.tags == 'error' %}error{% else %}{{ message.tags|default:'info' }}{% endif %} mb-3" role="alert">
+          <div class="ht-fb__body"><p class="ht-fb__title">{{ message }}</p></div>
         </div>
         {% endfor %}
-      </div>
+      </noscript>
       {% endif %}
-
-      <div id="toastContainer" aria-live="polite" aria-atomic="true"></div>
 
       {% block contenido %}{% endblock %}
     </div>
@@ -319,7 +319,6 @@
                 <div class="invalid-feedback">Ingresa una cantidad válida.</div>
               </div>
             </div>
-            <div class="alert alert-danger d-none mt-3 mb-0" id="cotErrorBox" role="alert" style="font-size:0.85rem;"></div>
           </div>
           <div class="modal-footer" style="border-top:1px solid rgba(165,201,202,0.3);">
             <button type="button" class="btn-outline-ht" data-bs-dismiss="modal">Cancelar</button>
@@ -343,7 +342,7 @@
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
           </div>
           <div class="modal-body">
-            <div class="alert alert-danger d-none" id="perfilClienteError" role="alert"></div>
+            <div class="d-none mb-3" id="perfilClienteError"></div>
             <div class="row g-3">
               <div class="col-md-6">
                 <label class="form-label fw-semibold">Nombre</label>
@@ -407,6 +406,7 @@
   <script src="https://cdn.jsdelivr.net/npm/moment@2.29.4/moment.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/moment@2.29.4/locale/es.js"></script>
   <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.min.js"></script>
+  <script src="{% static 'js/feedback.js' %}?v=1"></script>
   <script src="{% static 'js/cliente.js' %}?v=5"></script>
 
   <script>
@@ -474,6 +474,8 @@
       var f = document.getElementById('formPerfilCliente');
       if (!f) return;
       var err = document.getElementById('perfilClienteError');
+      var telInput = document.getElementById('perfilTelefono');
+      telInput.addEventListener('input', function () { telInput.classList.remove('is-invalid'); });
       f.addEventListener('submit', function (e) {
         var tel = (document.getElementById('perfilTelefono').value || '').trim();
         var msg = '';
@@ -481,9 +483,11 @@
         else if (!/^[0-9+\-\s()]{7,}$/.test(tel)) msg = 'Ingresa un teléfono válido (mínimo 7 dígitos).';
         if (msg) {
           e.preventDefault();
-          err.textContent = msg;
-          err.classList.remove('d-none');
-          err.classList.add('show-error');
+          HT.banner(err, { type: 'error', title: 'Revisa el teléfono', message: msg });
+          telInput.classList.add('is-invalid');
+          telInput.focus();
+        } else {
+          HT.clearBanner(err);
         }
       });
     })();

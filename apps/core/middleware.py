@@ -26,7 +26,7 @@ class RoleSecurityMiddleware:
             if not usuario_id:
                 return self._sin_sesion(request)
             if usuario_rol != 'administrador':
-                messages.error(request, 'Acceso denegado. Esta área es exclusiva para administradores.')
+                messages.error(request, 'Sin acceso\nEsta área es solo para administradores.')
                 return self._redirect_by_role(usuario_rol)
 
         # 2. BLINDAR EL MÓDULO CLIENTE
@@ -34,7 +34,7 @@ class RoleSecurityMiddleware:
             if not usuario_id:
                 return self._sin_sesion(request)
             if usuario_rol != 'cliente':
-                messages.error(request, 'Acceso denegado. Esta área es exclusiva para clientes.')
+                messages.error(request, 'Sin acceso\nEsta área es solo para clientes.')
                 return self._redirect_by_role(usuario_rol)
 
         # 3. BLINDAR EL MÓDULO OPERARIO
@@ -42,7 +42,7 @@ class RoleSecurityMiddleware:
             if not usuario_id:
                 return self._sin_sesion(request)
             if usuario_rol != 'operario':
-                messages.error(request, 'Acceso denegado. Esta área es exclusiva para operarios.')
+                messages.error(request, 'Sin acceso\nEsta área es solo para operarios.')
                 return self._redirect_by_role(usuario_rol)
 
         return self.get_response(request)

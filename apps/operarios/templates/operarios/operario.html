@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="{% static 'css/operarios/operario-shell.css' %}?v={% now 'U' %}" />
     <!-- Modal "Editar perfil" (compartido con el módulo administrador) -->
     <link rel="stylesheet" href="{% static 'css/administrador/perfil-modal.css' %}?v={% now 'U' %}" />
+    <link rel="stylesheet" href="{% static 'css/feedback.css' %}?v=1" />
     <link rel="icon" type="image/png" href="{% static 'img/fondo_logo.jpg' %}" />
 
     <!-- Tema y estado de la barra lateral: se aplican antes de pintar para evitar parpadeo -->
@@ -133,6 +134,10 @@
 
       <div class="content-wrap">
         <div class="ht-toast-wrap" id="toastWrap" aria-live="polite"></div>
+        {% if messages %}
+        {# Mensajes de Django (p. ej. "Sin acceso" del middleware): los dibuja HT.flash() #}
+        <script type="application/json" id="ht-flash">[{% for message in messages %}{"tag":"{{ message.tags|escapejs }}","text":"{{ message|escapejs }}"}{% if not forloop.last %},{% endif %}{% endfor %}]</script>
+        {% endif %}
 
         <!-- Resumen: cada tarjeta abre su lista -->
         <section class="ht-stats" aria-label="Resumen de tareas">
@@ -592,6 +597,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{% static 'js/feedback.js' %}?v=1"></script>
     <script src="{% static 'js/operario.js' %}?v={% now 'U' %}"></script>
     <script src="{% static 'js/perfil.js' %}?v={% now 'U' %}"></script>
 

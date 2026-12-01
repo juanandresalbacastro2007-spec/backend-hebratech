@@ -52,7 +52,7 @@ def cliente_portal(request):
         cliente = Cliente.objects.get(idUsuario=usuario_id)
         usuario = Usuario.objects.get(idUsuario=usuario_id)
     except (Cliente.DoesNotExist, Usuario.DoesNotExist):
-        messages.error(request, 'Tu usuario no tiene un perfil válido asociado.')
+        messages.error(request, 'Sin perfil de cliente\nTu usuario no tiene un perfil de cliente asociado. Contacta a HebraTech.')
         return redirect('login')
 
     ordenes = Orden.objects.filter(idCliente=cliente).order_by('-fechaCreacion')
@@ -110,7 +110,7 @@ def historial_ordenes(request):
         cliente = Cliente.objects.get(idUsuario=usuario_id)
         usuario = Usuario.objects.get(idUsuario=usuario_id)
     except (Cliente.DoesNotExist, Usuario.DoesNotExist):
-        messages.error(request, 'Tu usuario no tiene un perfil válido asociado.')
+        messages.error(request, 'Sin perfil de cliente\nTu usuario no tiene un perfil de cliente asociado. Contacta a HebraTech.')
         return redirect('login')
 
     ordenes_historial = Orden.objects.filter(idCliente=cliente, estado__in=ESTADOS_HISTORIAL).order_by('-fechaCreacion')
@@ -133,7 +133,7 @@ def editar_perfil_cliente(request):
     try:
         cliente = Cliente.objects.get(idUsuario=usuario_id)
     except Cliente.DoesNotExist:
-        messages.error(request, 'Tu usuario no tiene un perfil de cliente asociado.')
+        messages.error(request, 'Sin perfil de cliente\nTu usuario no tiene un perfil de cliente asociado. Contacta a HebraTech.')
         return redirect('login')
 
     if request.method == 'POST':
@@ -146,10 +146,10 @@ def editar_perfil_cliente(request):
                     valor = (request.POST.get(campo) or '').strip() or None
                     setattr(cliente, campo, valor)
             cliente.save()
-            messages.success(request, 'Tu perfil ha sido actualizado correctamente.')
+            messages.success(request, 'Perfil actualizado.')
         except Exception:
             logger.exception('Error actualizando perfil de cliente')
-            messages.error(request, 'No se pudo actualizar tu perfil. Intenta de nuevo.')
+            messages.error(request, 'No se pudo actualizar tu perfil\nIntenta de nuevo; si se repite, contacta a HebraTech.')
         return redirect('cliente_portal')
 
     # GET: no hay template separado; el formulario vive en el modal.
@@ -167,7 +167,7 @@ def registrar_orden(request):
         return redirect('login')
 
     if Orden.objects.filter(idCliente=cliente, estado__in=ESTADOS_ACTIVOS).exists():
-        messages.error(request, 'Ya tienes una orden activa.')
+        messages.error(request, 'Ya tienes una orden en curso\nCuando se entregue o se cancele podrás registrar otra.')
         return redirect('cliente_portal')
 
     producto_id = request.POST.get('producto')
@@ -213,10 +213,10 @@ def registrar_orden(request):
             prioridad=prioridad, estado='Pendiente',
         )
         _generar_factura_pdf(orden)
-        messages.success(request, f'¡Orden #{orden.idOrden} registrada!')
+        messages.success(request, f'Orden #{orden.idOrden} registrada\nQueda en estado Pendiente y puedes editarla mientras no entre a producción.')
     except Exception:
         logger.exception('Error registrando orden')
-        messages.error(request, 'No se pudo registrar la orden. Intenta de nuevo.')
+        messages.error(request, 'No se pudo registrar la orden\nOcurrió un problema al guardarla. Intenta de nuevo; si se repite, contacta a HebraTech.')
 
     return redirect('cliente_portal')
 
@@ -233,7 +233,7 @@ def generar_cotizacion(request):
 
     producto_id, cantidad = request.POST.get('producto'), request.POST.get('cantidad')
     if not producto_id or not cantidad:
-        return JsonResponse({'error': 'Faltan datos'}, status=400)
+        return JsonResponse({'error': 'Selecciona un producto e ingresa la cantidad.'}, status=400)
 
     try:
         producto = Producto.objects.get(idProducto=producto_id)
@@ -241,13 +241,14 @@ def generar_cotizacion(request):
         if cantidad_int <= 0:
             raise ValueError
     except Exception:
-        return JsonResponse({'error': 'Datos inválidos'}, status=400)
+        return JsonResponse({'error': 'Revisa el producto y la cantidad. La cantidad debe ser mayor que cero.'}, status=400)
 
     cotizacion = Cotizacion.objects.create(
         idCliente=cliente, idProducto=producto, cantidad=cantidad_int,
         precioUnitario=producto.precio, subtotalEstimado=producto.precio * cantidad_int
     )
-    return JsonResponse({'ok': True, 'idCotizacion': cotizacion.idCotizacion, 'mensaje': 'Cotización registrada.'})
+    messages.success(request, 'Cotización generada\nYa puedes descargarla en PDF desde «Mis cotizaciones».')
+    return JsonResponse({'ok': True, 'idCotizacion': cotizacion.idCotizacion, 'mensaje': 'Cotización generada.'})
 
 
 @cliente_required
@@ -300,11 +301,11 @@ def editar_orden(request, idOrden):
                     if fin:
                         orden.fechaEstimadaInicio, orden.fechaEntregaEstimada = inicio, fin
                 orden.save()
-                messages.success(request, 'Orden actualizada.')
+                messages.success(request, f'Orden #{orden.idOrden} actualizada.')
                 return redirect('cliente_portal')
             except Exception:
                 logger.exception('Error editando orden %s', idOrden)
-                messages.error(request, 'No se pudo actualizar la orden. Intenta de nuevo.')
+                messages.error(request, 'No se pudo actualizar la orden\nIntenta de nuevo; si se repite, contacta a HebraTech.')
 
     return render(request, 'clientes/editar_orden.html', {'orden': orden, 'productos': Producto.objects.all()})
 
@@ -314,7 +315,7 @@ def eliminar_orden(request, idOrden):
     orden = get_object_or_404(Orden, idOrden=idOrden, idCliente__idUsuario=request.session['usuario_id'])
     if orden.estado == 'Pendiente' and request.method == 'POST':
         orden.delete()
-        messages.success(request, 'Orden eliminada.')
+        messages.success(request, f'Orden #{idOrden} cancelada.')
     return redirect('cliente_portal')
 
 
@@ -330,7 +331,7 @@ def descargar_factura(request, idFactura):
         guardar_factura_pdf(factura, ruta)
     except Exception:
         if not os.path.exists(ruta):
-            messages.error(request, 'El archivo PDF no se encontró y no se pudo regenerar.')
+            messages.error(request, 'No se pudo generar la factura\nEl PDF no está disponible por ahora. Intenta de nuevo en unos minutos.')
             return redirect('cliente_portal')
 
     return FileResponse(open(ruta, 'rb'), as_attachment=True, filename=os.path.basename(ruta))
@@ -420,7 +421,7 @@ def descargar_cotizacion(request, idCotizacion):
         return render_pdf(request, TEMPLATE_COTIZACION, contexto, f'cotizacion-{cotizacion.idCotizacion:04d}.pdf', descargar=True)
     except Exception:
         logger.exception('Error generando PDF de cotización %s', idCotizacion)
-        messages.error(request, 'No se pudo generar el PDF de la cotización. Intenta de nuevo.')
+        messages.error(request, 'No se pudo generar la cotización en PDF\nIntenta de nuevo en unos minutos.')
         return redirect('cliente_portal')
 
 

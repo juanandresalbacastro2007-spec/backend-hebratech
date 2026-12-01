@@ -128,19 +128,15 @@ if (formCotizacion) {
         throw new Error(data.error || 'No se pudo generar la cotización.');
       }
       bootstrap.Modal.getInstance(document.getElementById('quoteModal'))?.hide();
-      mostrarToast({
-        tipo: 'success', icono: 'bi-file-earmark-check', titulo: 'Cotización enviada',
-        mensaje: data.mensaje || 'La solicitud se registró.', accion: null,
-      });
       formCotizacion.reset();
       formCotizacion.classList.remove('was-validated');
       const subtotalEl = document.getElementById('quoteSubtotalDisplay');
       if (subtotalEl) subtotalEl.textContent = '$0';
       const precioEl = document.getElementById('quotePrecioUnitario');
       if (precioEl) precioEl.value = '';
-      setTimeout(() => window.location.reload(), 900);
+      window.location.reload();   // el aviso de éxito llega como mensaje de Django tras recargar
     } catch (err) {
-      mostrarToast({ tipo: 'error', icono: 'bi-exclamation-triangle', titulo: 'Error', mensaje: err.message, accion: null });
+      mostrarToast({ tipo: 'error', titulo: 'No se pudo generar la cotización', mensaje: err.message });
     } finally {
       if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = labelOriginal; }
     }
@@ -178,39 +174,23 @@ function actualizarSubtotalOrden() {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   5. TOAST — sistema de notificaciones flotantes
+   5. AVISOS — los dibuja HT (static/js/feedback.js).
+   mostrarToast / cerrarToast se conservan para no tocar el resto del código.
 ══════════════════════════════════════════════════════════════ */
 function mostrarToast(notif, delay = 0) {
-  setTimeout(() => {
-    const id = 'toast-' + Date.now() + Math.random().toString(36).slice(2);
-    const duracion = 6000;
-    const accionHtml = notif.accion ? `<button class="ht-toast-action" onclick="document.getElementById('${id}').remove(); bootstrap.Modal.getOrCreateInstance(document.getElementById('${notif.accion.modal}')).show();">${notif.accion.texto} →</button>` : '';
-    const el = document.createElement('div');
-    el.className = 'ht-toast';
-    el.id = id;
-    el.innerHTML = `
-      <div class="ht-toast-icon ${notif.tipo}"><i class="bi ${notif.icono}"></i></div>
-      <div class="ht-toast-body">
-        <div class="ht-toast-title">${notif.titulo}</div>
-        <div class="ht-toast-msg">${notif.mensaje}</div>
-        ${accionHtml}
-      </div>
-      <button class="ht-toast-close" onclick="cerrarToast('${id}')"><i class="bi bi-x"></i></button>
-      <div class="ht-toast-progress" id="prog-${id}" style="width:100%;"></div>
-    `;
-    document.getElementById('toastContainer')?.appendChild(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
-    const prog = document.getElementById('prog-' + id);
-    if (prog) { prog.style.transition = `width ${duracion}ms linear`; setTimeout(() => { prog.style.width = '0%'; }, 50); }
-    setTimeout(() => cerrarToast(id), duracion);
-  }, delay);
+  HT.notify({
+    type: notif.tipo,
+    icon: notif.icono,
+    title: notif.titulo,
+    message: notif.mensaje,
+    action: notif.accion ? { label: notif.accion.texto, modal: notif.accion.modal } : null,
+    delay: delay,
+  });
 }
 
 function cerrarToast(id) {
   const el = document.getElementById(id);
-  if (!el) return;
-  el.classList.replace('show', 'hide');
-  setTimeout(() => el.remove(), 400);
+  if (el) HT.dismiss(el);
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -219,29 +199,13 @@ function cerrarToast(id) {
 function mostrarBienvenida(nombre) {
   const hora = new Date().getHours();
   const momento = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
-  const id = 'toast-welcome-' + Date.now();
-  const duracion = 5500;
-  const el = document.createElement('div');
-  el.className = 'ht-toast ht-toast--welcome';
-  el.id = id;
-  el.setAttribute('role', 'status');
-  el.innerHTML = `
-    <div class="ht-toast-icon"><span class="ht-welcome-wave">👋</span></div>
-    <div class="ht-toast-body">
-      <div class="ht-toast-title"></div>
-      <div class="ht-toast-msg"></div>
-    </div>
-    <button type="button" class="ht-toast-close" aria-label="Cerrar"><i class="bi bi-x"></i></button>
-    <div class="ht-toast-progress" id="prog-${id}" style="width:100%;"></div>
-  `;
-  el.querySelector('.ht-toast-title').textContent = '¡Hola, ' + nombre + '!';
-  el.querySelector('.ht-toast-msg').textContent = momento + '. Bienvenido/a a tu portal de clientes HebraTech.';
-  el.querySelector('.ht-toast-close').addEventListener('click', () => cerrarToast(id));
-  document.getElementById('toastContainer')?.appendChild(el);
-  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
-  const prog = document.getElementById('prog-' + id);
-  if (prog) { prog.style.transition = `width ${duracion}ms linear`; setTimeout(() => { prog.style.width = '0%'; }, 50); }
-  setTimeout(() => cerrarToast(id), duracion);
+  HT.notify({
+    type: 'info',
+    icon: 'bi-emoji-smile-fill',
+    title: '¡Hola, ' + nombre + '!',
+    message: momento + '. Bienvenido/a a tu portal de clientes HebraTech.',
+    duration: 5500,
+  });
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -251,7 +215,7 @@ function enviarContacto() {
   const asunto = document.getElementById('contactAsunto')?.value;
   const mensaje = document.getElementById('contactMensaje')?.value.trim();
   if (!asunto || !mensaje) {
-    mostrarToast({ tipo: 'warning', icono: 'bi-exclamation-circle', titulo: 'Campos requeridos', mensaje: 'Selecciona un asunto y escribe tu mensaje.', accion: null });
+    mostrarToast({ tipo: 'warning', titulo: 'Falta información', mensaje: 'Elige un asunto y escribe tu mensaje antes de enviar.' });
     return;
   }
   const pedido = document.getElementById('contactPedido')?.value || '';
@@ -473,7 +437,7 @@ function saveSedeData() {
   const nombre = document.getElementById('sedeNombre')?.value.trim();
   const direccion = document.getElementById('sedeDireccion')?.value.trim();
   const ciudad = document.getElementById('sedeCiudad')?.value.trim();
-  if (!nombre || !direccion || !ciudad) { alert('Por favor completa todos los campos.'); return; }
+  if (!nombre || !direccion || !ciudad) { mostrarToast({ tipo: 'warning', titulo: 'Faltan datos de la sede', mensaje: 'Completa nombre, dirección y ciudad.' }); return; }
   if (!idVal) {
     const nuevoId = listaSedes.length ? Math.max(...listaSedes.map(s => s.id)) + 1 : 1;
     listaSedes.push({ id: nuevoId, nombre, direccion, ciudad });
