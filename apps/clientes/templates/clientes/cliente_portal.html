@@ -254,9 +254,17 @@
 
   // Polling para actualizar el estado de las órdenes en curso
   function actualizarTablaOrdenes() {
-    fetch("{% url 'actualizar_ordenes' %}")
-      .then(r => r.json())
+    // No refrescar mientras haya un modal abierto: el modal de "Cancelar orden"
+    // vive dentro de la tabla y se destruiría dejando el backdrop bloqueado.
+    if (document.querySelector('.modal.show')) return;
+    fetch("{% url 'actualizar_ordenes' %}", { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(r => {
+        // Sesión vencida: el middleware responde 401 (o redirige al login)
+        if (r.status === 401 || r.redirected) { window.location.reload(); return null; }
+        return r.json();
+      })
       .then(data => {
+        if (!data) return;
         const contenedor = document.getElementById('contenedorOrdenes');
         if (contenedor && data.html) contenedor.innerHTML = data.html;
       })

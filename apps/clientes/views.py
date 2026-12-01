@@ -1,3 +1,4 @@
+import logging
 import os
 from datetime import datetime
 import re
@@ -17,6 +18,8 @@ from apps.core.decorators import login_required_rol
 from apps.core.pdf import (
     TEMPLATE_FACTURA, TEMPLATE_COTIZACION, guardar_pdf, guardar_factura_pdf, render_pdf,
 )
+
+logger = logging.getLogger(__name__)
 
 cliente_required = login_required_rol(rol_esperado='cliente', session_key='usuario_id')
 
@@ -144,8 +147,9 @@ def editar_perfil_cliente(request):
                     setattr(cliente, campo, valor)
             cliente.save()
             messages.success(request, 'Tu perfil ha sido actualizado correctamente.')
-        except Exception as e:
-            messages.error(request, f'Error al actualizar perfil: {str(e)}')
+        except Exception:
+            logger.exception('Error actualizando perfil de cliente')
+            messages.error(request, 'No se pudo actualizar tu perfil. Intenta de nuevo.')
         return redirect('cliente_portal')
 
     # GET: no hay template separado; el formulario vive en el modal.
@@ -166,36 +170,53 @@ def registrar_orden(request):
         messages.error(request, 'Ya tienes una orden activa.')
         return redirect('cliente_portal')
 
-    producto_id, cantidad = request.POST.get('producto'), request.POST.get('cantidad')
-    prioridad = request.POST.get('prioridad', 'Normal')
+    producto_id = request.POST.get('producto')
+    prioridad = request.POST.get('prioridad', '').strip()
     instrucciones = request.POST.get('instrucciones', '').strip()
     fecha_rango = request.POST.get('fecha_rango', '').strip()
 
+    errores = []
     if not producto_id:
+        errores.append('Selecciona un producto.')
+    if prioridad not in ('Normal', 'Urgente'):
+        errores.append('Selecciona una prioridad.')
+    if not fecha_rango:
+        errores.append('Selecciona un rango de fechas.')
+    if not instrucciones:
+        errores.append('Agrega instrucciones o especificaciones.')
+    elif len(instrucciones) > 1000:
+        errores.append('Las instrucciones no pueden superar 1000 caracteres.')
+    try:
+        cantidad = int(request.POST.get('cantidad'))
+        if cantidad <= 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        errores.append('Ingresa una cantidad válida.')
+
+    if errores:
+        for msg in errores:
+            messages.error(request, msg)
         return redirect('cliente_portal')
 
     try:
         producto = Producto.objects.get(idProducto=producto_id)
-        cantidad = int(cantidad)
-        if cantidad <= 0:
-            raise ValueError
-    except (Producto.DoesNotExist, ValueError, TypeError):
-        messages.error(request, 'Datos inválidos.')
+    except (Producto.DoesNotExist, ValueError):
+        messages.error(request, 'El producto seleccionado no existe.')
         return redirect('cliente_portal')
 
-    fecha_inicio, fecha_entrega = parsear_rango(fecha_rango or "Sin definir")
-
     try:
+        fecha_inicio, fecha_entrega = parsear_rango(fecha_rango)
         orden = Orden.objects.create(
             idCliente=cliente, idProducto=producto, cantidad=cantidad,
             precioUnitario=producto.precio, fechaEstimadaInicio=fecha_inicio,
-            fechaEntregaEstimada=fecha_entrega, instrucciones=instrucciones or 'Sin instrucciones',
-            prioridad=prioridad if prioridad in ['Normal', 'Urgente'] else 'Normal', estado='Pendiente'
+            fechaEntregaEstimada=fecha_entrega, instrucciones=instrucciones,
+            prioridad=prioridad, estado='Pendiente',
         )
         _generar_factura_pdf(orden)
         messages.success(request, f'¡Orden #{orden.idOrden} registrada!')
-    except Exception as e:
-        messages.error(request, f'Error: {str(e)}')
+    except Exception:
+        logger.exception('Error registrando orden')
+        messages.error(request, 'No se pudo registrar la orden. Intenta de nuevo.')
 
     return redirect('cliente_portal')
 
@@ -243,22 +264,47 @@ def editar_orden(request, idOrden):
         return redirect('cliente_portal')
 
     if request.method == 'POST':
+        errores = []
+        prioridad = request.POST.get('prioridad', '').strip()
+        instrucciones = request.POST.get('instrucciones', '').strip()
+        fecha_rango = request.POST.get('fecha_rango', '').strip()
+        producto = None
+
         try:
-            orden.idProducto = Producto.objects.get(idProducto=request.POST.get('producto'))
-            orden.cantidad = int(request.POST.get('cantidad'))
-            orden.precioUnitario = orden.idProducto.precio
-            orden.prioridad = request.POST.get('prioridad', 'Normal')
-            orden.instrucciones = request.POST.get('instrucciones', '').strip() or 'Sin instrucciones'
-            fecha_rango = request.POST.get('fecha_rango', '').strip()
-            if fecha_rango:
-                inicio, fin = parsear_rango(fecha_rango)
-                if fin:
-                    orden.fechaEstimadaInicio, orden.fechaEntregaEstimada = inicio, fin
-            orden.save()
-            messages.success(request, 'Orden actualizada.')
-            return redirect('cliente_portal')
-        except Exception as e:
-            messages.error(request, f'Error: {str(e)}')
+            producto = Producto.objects.get(idProducto=request.POST.get('producto'))
+        except (Producto.DoesNotExist, ValueError, TypeError):
+            errores.append('Selecciona un producto válido.')
+        try:
+            cantidad = int(request.POST.get('cantidad'))
+            if cantidad <= 0:
+                raise ValueError
+        except (TypeError, ValueError):
+            errores.append('Ingresa una cantidad válida.')
+        if prioridad not in ('Normal', 'Urgente'):
+            errores.append('Selecciona una prioridad.')
+        if len(instrucciones) > 1000:
+            errores.append('Las instrucciones no pueden superar 1000 caracteres.')
+
+        if errores:
+            for msg in errores:
+                messages.error(request, msg)
+        else:
+            try:
+                orden.idProducto = producto
+                orden.cantidad = cantidad
+                orden.precioUnitario = producto.precio
+                orden.prioridad = prioridad
+                orden.instrucciones = instrucciones or 'Sin instrucciones'
+                if fecha_rango:
+                    inicio, fin = parsear_rango(fecha_rango)
+                    if fin:
+                        orden.fechaEstimadaInicio, orden.fechaEntregaEstimada = inicio, fin
+                orden.save()
+                messages.success(request, 'Orden actualizada.')
+                return redirect('cliente_portal')
+            except Exception:
+                logger.exception('Error editando orden %s', idOrden)
+                messages.error(request, 'No se pudo actualizar la orden. Intenta de nuevo.')
 
     return render(request, 'clientes/editar_orden.html', {'orden': orden, 'productos': Producto.objects.all()})
 
@@ -297,7 +343,12 @@ def actualizar_ordenes(request):
     except Cliente.DoesNotExist:
         return JsonResponse({'error': 'No encontrado'}, status=404)
     ordenes = Orden.objects.filter(idCliente=cliente, estado__in=ESTADOS_ACTIVOS).order_by('-fechaCreacion')
-    html = render_to_string('clientes/_tabla_ordenes.html', {'ordenes': ordenes}, request=request)
+    total_historial = Orden.objects.filter(idCliente=cliente, estado__in=ESTADOS_HISTORIAL).count()
+    html = render_to_string(
+        'clientes/_tabla_ordenes.html',
+        {'ordenes': ordenes, 'total_historial': total_historial},
+        request=request,
+    )
     return JsonResponse({'html': html})
 
 
@@ -367,8 +418,9 @@ def descargar_cotizacion(request, idCotizacion):
     contexto = {'cotizacion': cotizacion, 'cliente': cotizacion.idCliente, 'producto': cotizacion.idProducto, 'subtotal': cotizacion.subtotalEstimado}
     try:
         return render_pdf(request, TEMPLATE_COTIZACION, contexto, f'cotizacion-{cotizacion.idCotizacion:04d}.pdf', descargar=True)
-    except Exception as e:
-        messages.error(request, f'Error: {str(e)}')
+    except Exception:
+        logger.exception('Error generando PDF de cotización %s', idCotizacion)
+        messages.error(request, 'No se pudo generar el PDF de la cotización. Intenta de nuevo.')
         return redirect('cliente_portal')
 
 

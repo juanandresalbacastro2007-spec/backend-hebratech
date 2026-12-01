@@ -224,6 +224,26 @@ SOCIALACCOUNT_PROVIDERS = {
 ACCOUNT_PREVENT_ENUMERATION = False
 ACCOUNT_EMAIL_UNKNOWN_ACCOUNTS = False
 
+# --- LOGGING ---
+# Los errores que las vistas registran con logger.exception(...) salen por consola
+# (en PythonAnywhere: pestaña Web > Error log).
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'simple': {
+            'format': '[{levelname}] {asctime} {name}: {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'simple'},
+    },
+    'loggers': {
+        'apps': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+    },
+}
+
 # --- SEGURIDAD EN PRODUCCIÓN ---
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

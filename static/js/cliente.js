@@ -37,6 +37,42 @@ document.querySelectorAll('.needs-validation').forEach(function (form) {
   });
 });
 
+// Formulario de Nueva Orden: validación propia (el input de fecha es readonly
+// y los inputs readonly quedan fuera de checkValidity(), se valida a mano).
+(function () {
+  const form = document.getElementById('formNuevaOrden');
+  if (!form) return;
+  const fechaInput = document.getElementById('o-fecha-rango');
+
+  form.addEventListener('submit', function (e) {
+    const fechaOk = !!(fechaInput && fechaInput.value.trim());
+    if (fechaInput) fechaInput.classList.toggle('is-invalid', !fechaOk);
+    if (!form.checkValidity() || !fechaOk) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    form.classList.add('was-validated');
+  });
+
+  if (fechaInput) {
+    fechaInput.addEventListener('change', function () {
+      if (fechaInput.value.trim()) fechaInput.classList.remove('is-invalid');
+    });
+  }
+
+  // Al cerrar el modal el formulario queda limpio
+  const modal = document.getElementById('newOrderModal');
+  if (modal) {
+    modal.addEventListener('hidden.bs.modal', function () {
+      form.reset();
+      form.classList.remove('was-validated');
+      if (fechaInput) fechaInput.classList.remove('is-invalid');
+      precioModalOrden = 0;
+      actualizarSubtotalOrden();
+    });
+  }
+})();
+
 /* ══════════════════════════════════════════════════════════════
    3. MODAL COTIZACIÓN — precios y subtotal
 ══════════════════════════════════════════════════════════════ */
@@ -84,8 +120,13 @@ if (formCotizacion) {
       const resp = await fetch(url, {
         method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': getCsrfCookie() }, body: new FormData(formCotizacion),
       });
-      const data = await resp.json();
-      if (!resp.ok || data.error) throw new Error(data.error || 'No se pudo generar la cotización.');
+      const data = await resp.json().catch(function () { return {}; });
+      if (resp.redirected || resp.status === 401 || resp.status === 403) {
+        throw new Error('Tu sesión expiró, recarga la página.');
+      }
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'No se pudo generar la cotización.');
+      }
       bootstrap.Modal.getInstance(document.getElementById('quoteModal'))?.hide();
       mostrarToast({
         tipo: 'success', icono: 'bi-file-earmark-check', titulo: 'Cotización enviada',
@@ -377,21 +418,10 @@ window.HT_ClientNotif = (function () {
 })();
 
 /* ══════════════════════════════════════════════════════════════
-   9. INICIALIZACIÓN FINAL Y POLLING DE ÓRDENES
+   9. INICIALIZACIÓN FINAL (el polling de órdenes vive en cliente_portal.html)
 ══════════════════════════════════════════════════════════════ */
 document.addEventListener('DOMContentLoaded', function () {
   HT_ClientNotif.init();
-
-  function actualizarTablaOrdenes() {
-    fetch("/clientes/actualizar-ordenes/")
-      .then(r => r.json())
-      .then(data => {
-        const contenedor = document.getElementById('contenedorOrdenes');
-        if (contenedor && data.html) contenedor.innerHTML = data.html;
-      })
-      .catch(err => console.warn('Error actualizando órdenes:', err));
-  }
-  setInterval(actualizarTablaOrdenes, 30000);
 });
 
 /* ══════════════════════════════════════════════════════════════

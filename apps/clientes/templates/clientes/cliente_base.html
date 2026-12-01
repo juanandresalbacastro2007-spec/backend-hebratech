@@ -292,7 +292,7 @@
   <div class="modal fade" id="quoteModal" tabindex="-1" aria-labelledby="quoteModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content" style="border-radius:16px;border:1px solid var(--border-solid);">
-        <form method="POST" action="{% url 'generar_cotizacion' %}" id="formCotizacion" class="needs-validation" novalidate>
+        <form method="POST" action="{% url 'generar_cotizacion' %}" data-url="{% url 'generar_cotizacion' %}" id="formCotizacion" class="needs-validation" novalidate>
           {% csrf_token %}
           <div class="modal-header" style="border-bottom:1px solid rgba(165,201,202,0.3);">
             <h5 class="modal-title" style="font-family:var(--ff-display);" id="quoteModalLabel">
@@ -407,7 +407,7 @@
   <script src="https://cdn.jsdelivr.net/npm/moment@2.29.4/moment.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/moment@2.29.4/locale/es.js"></script>
   <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.min.js"></script>
-  <script src="{% static 'js/cliente.js' %}?v=4"></script>
+  <script src="{% static 'js/cliente.js' %}?v=5"></script>
 
   <script>
     // Tema
@@ -485,41 +485,6 @@
           err.classList.remove('d-none');
           err.classList.add('show-error');
         }
-      });
-    })();
-
-    // ── Cotización: el endpoint devuelve JSON, interceptamos submit ──
-    (function () {
-      var f = document.getElementById('formCotizacion');
-      if (!f) return;
-      var errBox = document.getElementById('cotErrorBox');
-      var btn = document.getElementById('btnCotSubmit');
-      f.addEventListener('submit', function (e) {
-        e.preventDefault();
-        errBox.classList.add('d-none');
-        btn.disabled = true;
-
-        fetch(f.action, {
-          method: 'POST',
-          body: new FormData(f),
-          headers: { 'X-Requested-With': 'XMLHttpRequest' },
-        })
-        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
-        .then(function (res) {
-          if (res.ok && res.data.ok) {
-            bootstrap.Modal.getInstance(document.getElementById('quoteModal')).hide();
-            f.reset();
-            window.location.reload();
-          } else {
-            errBox.textContent = res.data.error || 'No se pudo generar la cotización.';
-            errBox.classList.remove('d-none');
-          }
-        })
-        .catch(function (err) {
-          errBox.textContent = 'Error de red: ' + err;
-          errBox.classList.remove('d-none');
-        })
-        .finally(function () { btn.disabled = false; });
       });
     })();
   </script>
