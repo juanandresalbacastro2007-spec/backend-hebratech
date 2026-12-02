@@ -93,7 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
             renderizarKanban(data.tareas || []);
         } catch (err) {
             console.error(err);
-            mostrarToast('No se pudieron cargar las tareas', 'err');
+            HT.notify({ type: 'error', title: 'No se pudieron cargar las tareas', message: 'Revisa tu conexión e intenta de nuevo.' });
         } finally {
             if (loading) loading.style.display = 'none';
         }
@@ -295,7 +295,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (!alertedTasks.has(id)) {
                     alertedTasks.add(id);
-                    mostrarToast(`⏰ Falta 1 hora para completar "${tarea.nombreTarea}"`, 'err');
+                    HT.notify({ type: 'warning', icon: 'bi-alarm-fill', title: 'Queda 1 hora', message: `Para completar «${tarea.nombreTarea}».` });
                 }
 
             } else {
@@ -348,7 +348,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('finishNotes').value          = '';
         document.getElementById('finishHasIncidence').checked = false;
         document.getElementById('finishNotesGroup').style.display = 'none';
-        document.getElementById('finishNotes').classList.remove('is-invalid');
+        HT.clearFieldErrors(document.getElementById('finishNotesGroup'));
         bootstrap.Modal.getOrCreateInstance(
             document.getElementById('modalFinalizarTarea')
         ).show();
@@ -359,7 +359,7 @@ document.addEventListener('DOMContentLoaded', () => {
         finishSwitch.addEventListener('change', function () {
             const grupo = document.getElementById('finishNotesGroup');
             grupo.style.display = this.checked ? '' : 'none';
-            if (!this.checked) document.getElementById('finishNotes').classList.remove('is-invalid');
+            if (!this.checked) HT.clearFieldErrors(document.getElementById('finishNotesGroup'));
         });
     }
 
@@ -372,8 +372,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const observaciones = notesEl.value.trim();
 
             if (hasIncidence && observaciones.length < 5) {
-                notesEl.classList.add('is-invalid');
-                mostrarToast('Describe el inconveniente antes de continuar', 'err');
+                HT.fieldError(notesEl, 'Describe el inconveniente (mínimo 5 caracteres).');
+                notesEl.focus();
                 return;
             }
 
@@ -410,7 +410,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         } catch (err) {
             console.error(err);
-            mostrarToast('No se pudo actualizar el estado', 'err');
+            HT.notify({ type: 'error', title: 'No se pudo mover la tarea', message: 'Intenta de nuevo.' });
         }
     }
 
@@ -799,7 +799,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         document.getElementById('descCount').textContent   = descEl.value.length;
         document.getElementById('err-tipo').textContent    = '';
+        document.getElementById('reportTipo').classList.remove('is-invalid');
         document.getElementById('err-desc').textContent    = '';
+        document.getElementById('reportDesc').classList.remove('is-invalid');
 
         bootstrap.Modal.getOrCreateInstance(document.getElementById('reportModal')).show();
     }
@@ -822,14 +824,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 let valido = true;
                 document.getElementById('err-tipo').textContent = '';
+        document.getElementById('reportTipo').classList.remove('is-invalid');
                 document.getElementById('err-desc').textContent = '';
+        document.getElementById('reportDesc').classList.remove('is-invalid');
 
                 if (!tipo) {
                     document.getElementById('err-tipo').textContent = 'Selecciona un tipo de incidencia.';
+                    document.getElementById('reportTipo').classList.add('is-invalid');
                     valido = false;
                 }
                 if (descripcion.length < 10) {
                     document.getElementById('err-desc').textContent = 'La descripción debe tener al menos 10 caracteres.';
+                    document.getElementById('reportDesc').classList.add('is-invalid');
                     valido = false;
                 }
                 if (!valido) return;
@@ -847,24 +853,22 @@ document.addEventListener('DOMContentLoaded', () => {
                         },
                         body: JSON.stringify({ tipoIncidencia: tipo, descripcion, severidad }),
                     });
-                    if (!res.ok) {
-                        const err = await res.json();
-                        throw new Error(err.error || 'Error al guardar');
+                    const data = await leerJSON(res);
+                    if (res.redirected || !res.ok) {
+                        throw new Error(errorDeRespuesta(res, data, 'No se pudo guardar la incidencia.'));
                     }
-                    mostrarToast(
-                        editId ? '✓ Incidencia actualizada' : '✓ Incidencia registrada — descargando PDF…',
-                        'ok'
-                    );
+                    HT.notify({
+                        type: 'success',
+                        title: editId ? 'Incidencia actualizada' : 'Incidencia registrada',
+                        message: editId ? '' : 'Se está descargando el PDF del reporte.',
+                    });
                     bootstrap.Modal.getInstance(document.getElementById('reportModal')).hide();
                     await cargarHistorialReportes();
 
-                    if (!editId) {
-                        const data = await res.json();
-                        if (data.idIncidencia) descargarPDF(data.idIncidencia);
-                    }
+                    if (!editId && data.idIncidencia) descargarPDF(data.idIncidencia);
                 } catch (err) {
                     console.error(err);
-                    mostrarToast(`❌ ${err.message}`, 'err');
+                    HT.notify({ type: 'error', title: 'No se pudo guardar la incidencia', message: err.message });
                 }
             });
         }
@@ -881,14 +885,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     method: 'POST',
                     headers: { 'X-CSRFToken': csrfToken() },
                 });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Error al eliminar');
+                const data = await leerJSON(res);
+                if (res.redirected || !res.ok) throw new Error(errorDeRespuesta(res, data, 'No se pudo eliminar la incidencia.'));
                 bootstrap.Modal.getInstance(document.getElementById('deleteModal')).hide();
                 await cargarHistorialReportes();
-                mostrarToast('🗑️ Incidencia eliminada', 'ok');
+                HT.notify({ type: 'success', title: 'Incidencia eliminada' });
             } catch (err) {
                 console.error(err);
-                mostrarToast(`❌ ${err.message}`, 'err');
+                HT.notify({ type: 'error', title: 'No se pudo eliminar la incidencia', message: err.message });
             } finally {
                 btn.disabled = false;
                 pendingDeleteId = null;
@@ -1403,26 +1407,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function mostrarAvisoArchivada(tarea) {
-        const wrap = document.getElementById('toastWrap');
-        if (!wrap) return;
-
-        const el = document.createElement('div');
-        el.className = 'ht-toast ht-toast--archive';
-        el.setAttribute('role', 'status');
-        el.innerHTML = `
-            <i class="bi bi-archive-fill"></i>
-            <div class="ht-archive-toast-body">
-                <strong>Tarea guardada en el historial</strong>
-                <span class="ht-archive-toast-name"></span>
-                <button type="button" class="btn-link-ht">Ver historial →</button>
-            </div>
-            <button type="button" class="ht-archive-toast-close" aria-label="Cerrar"><i class="bi bi-x"></i></button>`;
-        el.querySelector('.ht-archive-toast-name').textContent =
-            `«${tarea.nombreTarea || 'Tarea'}» salió de Completadas y quedó archivada.`;
-        el.querySelector('.btn-link-ht').addEventListener('click', () => { el.remove(); abrirHistorialTareas(); });
-        el.querySelector('.ht-archive-toast-close').addEventListener('click', () => el.remove());
-        wrap.appendChild(el);
-        setTimeout(() => el.remove(), 9000);
+        HT.notify({
+            type: 'info',
+            icon: 'bi-archive-fill',
+            title: 'Tarea guardada en el historial',
+            message: `«${tarea.nombreTarea || 'Tarea'}» salió de Completadas y quedó archivada.`,
+            action: { label: 'Ver historial', onClick: abrirHistorialTareas },
+            duration: 9000,
+        });
 
         // Destacar un momento la nota de la columna
         const nota = document.getElementById('archiveNote');
@@ -1473,51 +1465,24 @@ document.addEventListener('DOMContentLoaded', () => {
     // 15. TOAST, PDF Y HELPERS
     // ═══════════════════════════════════════════════════════════
 
+    // Compatibilidad: el resto del código llama mostrarToast(texto, 'ok' | 'err').
+    // Quita emojis/marcas del inicio y delega en HT (static/js/feedback.js).
     function mostrarToast(mensaje, tipo = 'ok') {
-        const wrap = document.getElementById('toastWrap');
-        if (!wrap) return;
-        const toast = document.createElement('div');
-        toast.className = `ht-toast ht-toast-${tipo}`;
-        toast.innerHTML = `
-            <i class="bi bi-${tipo === 'ok' ? 'check-circle-fill' : 'x-circle-fill'}"></i>
-            <span>${mensaje}</span>`;
-        wrap.appendChild(toast);
-        setTimeout(() => toast.remove(), 3500);
+        const limpio = String(mensaje).replace(/^[\p{Extended_Pictographic}\u2713\u2714\uFE0F\s]+/u, '').trim();
+        HT.notify({ type: tipo === 'ok' ? 'success' : 'error', message: limpio });
     }
 
     // ── Bienvenida flotante (una vez por sesión) ──
     function mostrarBienvenida(nombre) {
-        const wrap = document.getElementById('toastWrap');
-        if (!wrap) return;
-
         const hora = new Date().getHours();
         const momento = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
-        const id = 'toast-welcome-' + Date.now();
-        const duracion = 5500;
-
-        const el = document.createElement('div');
-        el.className = 'ht-toast ht-toast--welcome';
-        el.id = id;
-        el.setAttribute('role', 'status');
-        el.innerHTML = `
-            <span class="ht-welcome-wave">👋</span>
-            <div class="ht-welcome-body">
-                <div class="ht-welcome-title"></div>
-                <div class="ht-welcome-msg"></div>
-            </div>
-            <button type="button" class="ht-welcome-close" aria-label="Cerrar"><i class="bi bi-x"></i></button>
-        `;
-        el.querySelector('.ht-welcome-title').textContent = '¡Hola, ' + nombre + '!';
-        el.querySelector('.ht-welcome-msg').textContent = momento + '. Bienvenido/a a tu tablero operativo.';
-        el.querySelector('.ht-welcome-close').addEventListener('click', () => el.remove());
-
-        wrap.appendChild(el);
-        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
-
-        setTimeout(() => {
-            el.classList.remove('show');
-            setTimeout(() => el.remove(), 400);
-        }, duracion);
+        HT.notify({
+            type: 'info',
+            icon: 'bi-emoji-smile-fill',
+            title: '¡Hola, ' + nombre + '!',
+            message: momento + '. Bienvenido/a a tu tablero operativo.',
+            duration: 5500,
+        });
     }
 
     // Exponer global para que el inline script del template la invoque
@@ -1530,6 +1495,17 @@ document.addEventListener('DOMContentLoaded', () => {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+    }
+
+    async function leerJSON(res) {
+        try { return await res.json(); } catch (e) { return {}; }
+    }
+
+    function errorDeRespuesta(res, data, fallback) {
+        if (res.redirected || res.status === 401 || res.status === 403) {
+            return 'Tu sesión expiró. Recarga la página e inicia sesión de nuevo.';
+        }
+        return HT.errorFrom(data, fallback);
     }
 
     function csrfToken() {

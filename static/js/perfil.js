@@ -64,15 +64,17 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   /* ── Helpers de Estado y Alertas ── */
+  // Los avisos del perfil salen como aviso flotante (HT, static/js/feedback.js):
+  // el modal es largo y un aviso dentro del formulario puede quedar fuera de pantalla.
   function mostrarAlerta(mensaje, tipo) {
-    alertBox.textContent = mensaje;
-    alertBox.className = 'perfil-alert ' + (tipo === 'error' ? 'show-error' : 'show-success');
+    if (tipo === 'error') {
+      HT.notify({ type: 'error', title: 'No se pudo guardar el perfil', message: mensaje || '' });
+    } else {
+      HT.notify({ type: 'success', title: 'Perfil actualizado', message: mensaje || '' });
+    }
   }
 
-  function limpiarAlerta() {
-    alertBox.className = 'perfil-alert';
-    alertBox.textContent = '';
-  }
+  function limpiarAlerta() { /* sin caja fija: los avisos flotantes se cierran solos */ }
 
   function limpiarErroresCampos() {
     camposValidables.forEach(el => el && el.classList.remove('is-invalid'));
@@ -183,6 +185,8 @@ document.addEventListener('DOMContentLoaded', function () {
         body: formData
       });
 
+      if (response.redirected || response.status === 401) throw new Error('SESION');
+
       let data;
       try {
         data = await response.json();
@@ -190,10 +194,10 @@ document.addEventListener('DOMContentLoaded', function () {
         throw new Error('Respuesta inválida del servidor.');
       }
 
-      const textoServidor = data.mensaje || data.message;
+      const textoServidor = data.mensaje || data.message || data.error;
 
       if (response.ok && data.success) {
-        mostrarAlerta(textoServidor || 'Perfil actualizado correctamente.', 'success');
+        mostrarAlerta('', 'success');
 
         const nombre   = inputNombre.value.trim();
         const apellido = inputApellido.value.trim();
@@ -220,13 +224,19 @@ document.addEventListener('DOMContentLoaded', function () {
           if (inputPass1) inputPass1.value = '';
           if (inputPass2) inputPass2.value = '';
           if (inputFoto) inputFoto.value = '';
-        }, 1200);
+        }, 400);
 
       } else {
         manejarErrorBackend(textoServidor);
       }
     } catch (err) {
-      mostrarAlerta('Error de conexión con el servidor. Intenta nuevamente.', 'error');
+      if (err && err.message === 'SESION') {
+        HT.notify({ type: 'error', title: 'Tu sesión expiró', message: 'Recarga la página e inicia sesión de nuevo.' });
+      } else if (err && err.message === 'Respuesta inválida del servidor.') {
+        HT.notify({ type: 'error', title: 'Respuesta inesperada del servidor', message: 'Intenta de nuevo; si se repite, avisa al administrador.' });
+      } else {
+        HT.notify({ type: 'error', title: 'Sin conexión con el servidor', message: 'Revisa tu conexión e intenta de nuevo.' });
+      }
     } finally {
       setLoading(false);
     }

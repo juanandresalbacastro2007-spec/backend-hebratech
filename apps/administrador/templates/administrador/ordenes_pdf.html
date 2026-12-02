@@ -1,4 +1,5 @@
 {% extends "pdf/base_pdf.html" %}
+{% load humanize %}
 
 {% block doc_tipo %}Reporte de órdenes{% endblock %}
 {% block titulo %}Reporte Ejecutivo de Órdenes de Confección{% endblock %}
@@ -84,7 +85,7 @@
         <td class="c">{{ orden.fechaEntregaEstimada|date:"d/m/Y"|default:"—" }}</td>
         <td class="r b">{{ orden.cantidad|default:"0" }}</td>
         <td class="r">
-          {% if orden.precioUnitario %}${{ orden.precioUnitario|floatformat:2 }}{% else %}—{% endif %}
+          {% if orden.precioUnitario %}${{ orden.precioUnitario|floatformat:0|intcomma }}{% else %}—{% endif %}
         </td>
         <td class="c">
           {% if orden.prioridad == 'Urgente' %}<span class="badge badge-urgente">Urgente</span>

@@ -17,26 +17,6 @@
 {% block contenido %}
 
 <!-- Mensajes Flash de Django -->
-{% if messages %}
-  <div class="messages-wrapper mb-3">
-    {% for message in messages %}
-      <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show d-flex align-items-center shadow-sm" role="alert" style="border-radius: 10px;">
-        {% if message.tags == 'success' %}
-          <i class="bi bi-check-circle-fill me-2 fs-5 text-success"></i>
-        {% elif message.tags == 'error' or message.tags == 'danger' %}
-          <i class="bi bi-exclamation-triangle-fill me-2 fs-5 text-danger"></i>
-        {% elif message.tags == 'warning' %}
-          <i class="bi bi-exclamation-diamond-fill me-2 fs-5 text-warning"></i>
-        {% else %}
-          <i class="bi bi-info-circle-fill me-2 fs-5 text-info"></i>
-        {% endif %}
-        <div>{{ message }}</div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-      </div>
-    {% endfor %}
-  </div>
-{% endif %}
-
 <div class="section-card">
   <div class="section-card-header">
     <h6><i class="bi bi-file-earmark-text me-2"></i>Todas las cotizaciones ({{ cotizaciones|length }})</h6>
@@ -105,7 +85,7 @@
         {% csrf_token %}
         <div class="modal-body">
 
-          <div class="alert alert-danger d-none" id="cotError" role="alert"></div>
+          <div class="d-none mb-3" id="cotError"></div>
 
           <div class="mb-3">
             <label class="form-label fw-medium small">Producto</label>
@@ -196,7 +176,7 @@
 
   form.addEventListener('submit', async function (e) {
     e.preventDefault();
-    errBox.classList.add('d-none');
+    HT.clearBanner(errBox);
     if (!form.checkValidity()) { form.classList.add('was-validated'); return; }
 
     btn.disabled = true;
@@ -206,16 +186,16 @@
         body: new FormData(form),
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
       });
-      var data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || 'No se pudo generar la cotización.');
+      var data = await res.json().catch(function () { return {}; });
+      if (res.redirected || res.status === 401 || res.status === 403) throw new Error('Tu sesión expiró. Recarga la página e inicia sesión de nuevo.');
+      if (!res.ok || !data.ok) throw new Error(HT.errorFrom(data, 'No se pudo generar la cotización.'));
 
       creada = true;
       document.getElementById('cotPdfLink').href = data.pdf_url;
       form.classList.add('d-none');
       exito.classList.remove('d-none');
     } catch (err) {
-      errBox.textContent = err.message;
-      errBox.classList.remove('d-none');
+      HT.banner(errBox, { type: 'error', title: 'No se pudo generar la cotización', message: err.message });
     } finally {
       btn.disabled = false;
     }
@@ -226,7 +206,7 @@
     if (creada) { window.location.reload(); return; }
     form.reset();
     form.classList.remove('was-validated');
-    errBox.classList.add('d-none');
+    HT.clearBanner(errBox);
     calcular();
   });
 })();

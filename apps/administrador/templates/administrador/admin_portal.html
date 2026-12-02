@@ -30,29 +30,7 @@
 
 {% block contenido %}
 
-<div id="toastContainer" aria-live="polite" aria-atomic="true"></div>
-
 <!-- Mensajes Flash de Django -->
-{% if messages %}
-  <div class="messages-wrapper mb-3">
-    {% for message in messages %}
-      <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show d-flex align-items-center shadow-sm" role="alert" style="border-radius: 10px;">
-        {% if message.tags == 'success' %}
-          <i class="bi bi-check-circle-fill me-2 fs-5 text-success"></i>
-        {% elif message.tags == 'error' or message.tags == 'danger' %}
-          <i class="bi bi-exclamation-triangle-fill me-2 fs-5 text-danger"></i>
-        {% elif message.tags == 'warning' %}
-          <i class="bi bi-exclamation-diamond-fill me-2 fs-5 text-warning"></i>
-        {% else %}
-          <i class="bi bi-info-circle-fill me-2 fs-5 text-info"></i>
-        {% endif %}
-        <div>{{ message }}</div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-      </div>
-    {% endfor %}
-  </div>
-{% endif %}
-
 <!-- Accesos rápidos (en pantallas donde no caben en la barra superior) -->
 <div class="d-flex flex-wrap gap-2 mb-3 d-xxl-none">
   <a href="{% url 'admin_ordenes' %}" class="btn btn-primary-ht d-inline-flex align-items-center">
@@ -344,80 +322,33 @@
     HT_Notif.paraToast(alertasSistema).slice(0, 3).forEach((a, i) => mostrarToast(a, base + i * 350));
   });
 
+  // Los avisos los dibuja HT (static/js/feedback.js), el mismo de cliente y operario
   function mostrarToast(notif, delay = 0) {
-    setTimeout(() => {
-      const id = 'toast-' + Date.now() + Math.random().toString(36).slice(2);
-      const duracion = 6000;
-      const urlDestino = HT_Notif.urlDe(notif);
-      const accionHtml = notif.modulo
-        ? `<button class="ht-toast-action" onclick="window.location.href='${urlDestino}'">Ver →</button>`
-        : '';
-      const titulo = notif.tipo === 'danger' ? 'Atención requerida'
-        : notif.tipo === 'warning' ? 'Aviso'
-        : 'Información';
-      const el = document.createElement('div');
-      el.className = 'ht-toast';
-      el.id = id;
-      el.innerHTML = `
-        <div class="ht-toast-icon ${notif.tipo}">${notif.icono}</div>
-        <div class="ht-toast-body">
-          <div class="ht-toast-title">${titulo}</div>
-          <div class="ht-toast-msg">${notif.texto}</div>
-          ${accionHtml}
-        </div>
-        <button class="ht-toast-close" onclick="cerrarToast('${id}')"><i class="bi bi-x"></i></button>
-        <div class="ht-toast-progress" id="prog-${id}" style="width:100%;"></div>
-      `;
-      document.getElementById('toastContainer')?.appendChild(el);
-      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
-      const prog = document.getElementById('prog-' + id);
-      if (prog) {
-        prog.style.transition = `width ${duracion}ms linear`;
-        setTimeout(() => { prog.style.width = '0%'; }, 50);
-      }
-      setTimeout(() => cerrarToast(id), duracion);
-    }, delay);
+    const tipo = notif.tipo === 'danger' ? 'error' : notif.tipo === 'warning' ? 'warning' : 'info';
+    HT.notify({
+      type: tipo,
+      title: tipo === 'error' ? 'Atención requerida' : tipo === 'warning' ? 'Aviso' : 'Información',
+      message: notif.texto,
+      action: notif.modulo ? { label: 'Ver', href: HT_Notif.urlDe(notif) } : null,
+      delay: delay,
+    });
   }
 
   function mostrarBienvenida(nombre) {
     const hora = new Date().getHours();
     const momento = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
-    const id = 'toast-welcome-' + Date.now();
-    const duracion = 5500;
-
-    const el = document.createElement('div');
-    el.className = 'ht-toast ht-toast--welcome';
-    el.id = id;
-    el.setAttribute('role', 'status');
-    el.innerHTML = `
-      <div class="ht-toast-icon"><span class="ht-welcome-wave">👋</span></div>
-      <div class="ht-toast-body">
-        <div class="ht-toast-title"></div>
-        <div class="ht-toast-msg"></div>
-      </div>
-      <button type="button" class="ht-toast-close" aria-label="Cerrar"><i class="bi bi-x"></i></button>
-      <div class="ht-toast-progress" id="prog-${id}" style="width:100%;"></div>
-    `;
-    // textContent evita inyectar HTML con el nombre del usuario
-    el.querySelector('.ht-toast-title').textContent = '¡Hola, ' + nombre + '!';
-    el.querySelector('.ht-toast-msg').textContent = momento + '. Este es el resumen de hoy en HebraTech.';
-    el.querySelector('.ht-toast-close').addEventListener('click', () => cerrarToast(id));
-
-    document.getElementById('toastContainer')?.appendChild(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
-    const prog = document.getElementById('prog-' + id);
-    if (prog) {
-      prog.style.transition = `width ${duracion}ms linear`;
-      setTimeout(() => { prog.style.width = '0%'; }, 50);
-    }
-    setTimeout(() => cerrarToast(id), duracion);
+    HT.notify({
+      type: 'info',
+      icon: 'bi-emoji-smile-fill',
+      title: '¡Hola, ' + nombre + '!',
+      message: momento + '. Este es el resumen de hoy en HebraTech.',
+      duration: 5500,
+    });
   }
 
   function cerrarToast(id) {
     const el = document.getElementById(id);
-    if (!el) return;
-    el.classList.replace('show', 'hide');
-    setTimeout(() => el.remove(), 400);
+    if (el) HT.dismiss(el);
   }
 </script>
 {% endblock %}

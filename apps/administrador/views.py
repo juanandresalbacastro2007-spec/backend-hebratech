@@ -1,5 +1,6 @@
 # apps/administrador/views.py
 
+import logging
 import os
 import json
 import openpyxl
@@ -37,6 +38,8 @@ from apps.produccion.models import OrdenProduccion
 
 
 from apps.proveedores.models import Proveedor
+
+logger = logging.getLogger(__name__)
 
 
 # ── Decorador de protección por rol (centralizado en apps.core) ────
@@ -594,7 +597,7 @@ def usuario_eliminar(request, idUsuario):
         usuario_obj = get_object_or_404(Usuario, idUsuario=idUsuario)
 
         if usuario_obj.rol not in ('operario', 'cliente'):
-            messages.error(request, '⚠️ Solo se pueden eliminar usuarios con rol Operario o Cliente.')
+            messages.error(request, 'Sin permiso para eliminar\nSolo se pueden eliminar usuarios con rol Operario o Cliente.')
             return redirect('admin_usuarios')
 
         nombre = f'{usuario_obj.nombre} {usuario_obj.apellido}'
@@ -612,8 +615,8 @@ def usuario_eliminar(request, idUsuario):
                 if ordenes_activas > 0:
                     messages.error(
                         request,
-                        f'⚠️ No se puede eliminar al cliente {nombre}: tiene {ordenes_activas} orden(es) activa(s) en el sistema. '
-                        'Debes cancelar las órdenes o esperar a que se completen/entreguen.'
+                        f'No se puede eliminar a {nombre}\n'
+                        f'Tiene {ordenes_activas} orden(es) activa(s). Cancélalas o espera a que se entreguen.'
                     )
                     return redirect('admin_usuarios')
 
@@ -625,7 +628,7 @@ def usuario_eliminar(request, idUsuario):
                 if facturas_pendientes > 0:
                     messages.error(
                         request,
-                        f'⚠️ No se puede eliminar al cliente {nombre}: tiene {facturas_pendientes} factura(s) pendiente(s) por pagar.'
+                        f'No se puede eliminar a {nombre}\nTiene {facturas_pendientes} factura(s) pendiente(s) de pago.'
                     )
                     return redirect('admin_usuarios')
 
@@ -633,11 +636,11 @@ def usuario_eliminar(request, idUsuario):
         try:
             with transaction.atomic():
                 usuario_obj.delete()
-            messages.success(request, f'✅ Usuario {usuario_obj.rol.capitalize()} "{nombre}" eliminado correctamente.')
+            messages.success(request, f'Usuario eliminado\n{usuario_obj.rol.capitalize()} {nombre} ya no tiene acceso al sistema.')
         except (ProtectedError, IntegrityError):
             messages.error(
                 request,
-                f'❌ No se pudo eliminar a {nombre} porque tiene registros históricos (órdenes anteriores, facturas o tareas) vinculados en el sistema.'
+                f'No se pudo eliminar a {nombre}\nTiene registros históricos (órdenes anteriores, facturas o tareas). Puedes dejarlo en estado Inactivo.'
             )
 
     return redirect('admin_usuarios')
@@ -730,7 +733,8 @@ def orden_eliminar(request, idOrden):
         orden.delete()
         messages.success(request, f'La orden #{idOrden} se eliminó correctamente.')
     except Exception as e:
-        messages.error(request, f'Error al intentar eliminar la orden: {str(e)}')
+        logger.exception('Error eliminando orden')
+        messages.error(request, 'No se pudo eliminar la orden\nIntenta de nuevo; si se repite, revisa el registro del servidor.')
     return redirect('admin_ordenes')
 
 
@@ -898,7 +902,8 @@ def tarea_asignar(request):
             return redirect('admin_tareas')
 
         except Exception as e:
-            messages.error(request, f'Error al asignar tarea: {str(e)}')
+            logger.exception('Error asignando tarea')
+            messages.error(request, 'No se pudo asignar la tarea\nIntenta de nuevo; si se repite, revisa el registro del servidor.')
             return redirect('admin_tarea_asignar')
 
     return render(request, 'administrador/tarea_asignar.html', {
@@ -979,7 +984,8 @@ def tarea_editar(request, idAsignacion):
 
             messages.success(request, f'Asignación #{idAsignacion} actualizada correctamente.')
         except Exception as e:
-            messages.error(request, f'Error al actualizar la asignación: {str(e)}')
+            logger.exception('Error actualizando asignación')
+            messages.error(request, 'No se pudo actualizar la asignación\nIntenta de nuevo; si se repite, revisa el registro del servidor.')
 
     return redirect('admin_tareas')
 
@@ -992,7 +998,8 @@ def tarea_eliminar(request, idAsignacion):
             asignacion.delete()
             messages.success(request, f'Asignación #{idAsignacion} eliminada correctamente.')
         except Exception as e:
-            messages.error(request, f'Error al eliminar la asignación: {str(e)}')
+            logger.exception('Error eliminando asignación')
+            messages.error(request, 'No se pudo eliminar la asignación\nIntenta de nuevo; si se repite, revisa el registro del servidor.')
     return redirect('admin_tareas')
 
 
@@ -1067,7 +1074,8 @@ def incidencia_eliminar(request, idIncidencia):
             incidencia.delete()
             messages.success(request, f'Incidencia #{idIncidencia} eliminada correctamente.')
         except Exception as e:
-            messages.error(request, f'Error al eliminar la incidencia: {str(e)}')
+            logger.exception('Error eliminando incidencia')
+            messages.error(request, 'No se pudo eliminar la incidencia\nIntenta de nuevo; si se repite, revisa el registro del servidor.')
     return redirect('admin_incidencias')
 
 
@@ -1120,7 +1128,8 @@ def factura_marcar_pagada(request, idFactura):
                 factura.save()
                 messages.success(request, f'Factura {factura.numeroFactura} marcada como pagada.')
         except Exception as e:
-            messages.error(request, f'Error al actualizar la factura: {str(e)}')
+            logger.exception('Error actualizando factura')
+            messages.error(request, 'No se pudo actualizar la factura\nIntenta de nuevo; si se repite, revisa el registro del servidor.')
     return redirect('admin_facturas')
 
 
@@ -1149,7 +1158,8 @@ def factura_descargar(request, idFactura):
         guardar_factura_pdf(factura, ruta)
     except Exception as e:
         if not os.path.isfile(ruta):
-            messages.error(request, f'No se pudo generar el PDF: {e}')
+            logger.exception('Error generando PDF de factura')
+            messages.error(request, 'No se pudo generar el PDF de la factura\nIntenta de nuevo; si se repite, revisa el registro del servidor.')
             return redirect('admin_facturas')
 
     return FileResponse(open(ruta, 'rb'), as_attachment=True, filename=os.path.basename(ruta))
@@ -2183,6 +2193,7 @@ def editar_perfil(request):
             return JsonResponse({'success': True, 'message': 'Perfil actualizado correctamente.'})
 
         except Exception as e:
-            return JsonResponse({'success': False, 'message': f"Error al actualizar: {str(e)}"}, status=500)
+            logger.exception('Error actualizando inventario por AJAX')
+            return JsonResponse({'success': False, 'message': 'No se pudo actualizar. Intenta de nuevo.'}, status=500)
 
     return JsonResponse({'success': False, 'message': 'Método no permitido.'}, status=405)

@@ -1,0 +1,368 @@
+/* ════════════════════════════════════════════════════════════════
+   HebraTech — Mensajes del sistema (cliente, operario, admin)
+   Una sola familia para: avisos flotantes, avisos dentro de formularios,
+   errores de campo y la etiqueta de confirmación.
+
+   Idea: la "puntada". Todo mensaje lleva una costura vertical a la
+   izquierda con el color de su estado, como el hilván de una prenda.
+   Es lo único decorativo; el resto es tipografía y espacio.
+
+   Autocontenido: no depende de variables de cliente.css / operario.css.
+   Usa la paleta de HebraTech (#2C3333 · #395B64 · #A5C9CA · #E7F6F2) y
+   Fredoka (títulos) + Roboto (texto).
+   ════════════════════════════════════════════════════════════════ */
+
+:root {
+  --fb-ink: #1A2F3B;
+  --fb-ink-soft: #4F666D;
+  --fb-surface: #FFFFFF;
+  --fb-edge: rgba(165, 201, 202, 0.65);
+  --fb-shadow: 0 10px 28px rgba(26, 47, 59, 0.16), 0 2px 6px rgba(26, 47, 59, 0.08);
+
+  --fb-success: #2E7D5B;  --fb-success-bg: #EEF8F3;
+  --fb-error:   #B4233A;  --fb-error-bg:   #FDEFF1;
+  --fb-warning: #946000;  --fb-warning-bg: #FFF6E3;
+  --fb-info:    #395B64;  --fb-info-bg:    #E7F6F2;
+
+  /* Bootstrap: que sus estados "inválido" usen el mismo rojo */
+  --bs-form-invalid-color: var(--fb-error);
+  --bs-form-invalid-border-color: var(--fb-error);
+}
+
+[data-bs-theme="dark"] {
+  --fb-ink: #E7F6F2;
+  --fb-ink-soft: #A9C0C4;
+  --fb-surface: #1F2A2E;
+  --fb-edge: rgba(165, 201, 202, 0.22);
+  --fb-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+
+  --fb-success: #59C08F;  --fb-success-bg: rgba(89, 192, 143, 0.12);
+  --fb-error:   #F08A97;  --fb-error-bg:   rgba(240, 138, 151, 0.12);
+  --fb-warning: #E8B25A;  --fb-warning-bg: rgba(232, 178, 90, 0.12);
+  --fb-info:    #A5C9CA;  --fb-info-bg:    rgba(165, 201, 202, 0.12);
+}
+
+/* ── Pila de avisos flotantes ─────────────────────────────────── */
+.ht-fb-stack {
+  position: fixed;
+  top: 76px;
+  right: 16px;
+  z-index: 1095;
+  width: min(392px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+.ht-fb-stack > * { pointer-events: auto; }
+
+@media (max-width: 576px) {
+  .ht-fb-stack { top: 68px; left: 16px; right: 16px; width: auto; }
+}
+
+/* ── Aviso (flotante o dentro de un formulario) ───────────────── */
+.ht-fb {
+  --c: var(--fb-info);
+  --bg: var(--fb-info-bg);
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 12px 14px 24px;
+  background-color: var(--fb-surface);
+  background-image: linear-gradient(var(--bg), var(--bg));
+  border: 1px solid var(--fb-edge);
+  border-radius: 10px;
+  color: var(--fb-ink);
+  box-shadow: var(--fb-shadow);
+  font-family: var(--fb-font-body, 'Roboto', system-ui, sans-serif);
+  text-align: left;
+  overflow: hidden;
+}
+.ht-fb--success { --c: var(--fb-success); --bg: var(--fb-success-bg); }
+.ht-fb--error   { --c: var(--fb-error);   --bg: var(--fb-error-bg); }
+.ht-fb--warning { --c: var(--fb-warning); --bg: var(--fb-warning-bg); }
+.ht-fb--info    { --c: var(--fb-info);    --bg: var(--fb-info-bg); }
+
+/* La puntada */
+.ht-fb::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 11px;
+  bottom: 11px;
+  width: 2px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(to bottom, var(--c) 0 7px, transparent 7px 12px);
+}
+
+.ht-fb__icon { flex: none; margin-top: 1px; font-size: 1.15rem; line-height: 1.3; color: var(--c); }
+.ht-fb__body { flex: 1; min-width: 0; }
+
+.ht-fb__title {
+  margin: 0;
+  font-family: var(--fb-font-display, 'Fredoka', system-ui, sans-serif);
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.ht-fb__msg {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--fb-ink-soft);
+  overflow-wrap: anywhere;
+}
+.ht-fb__list {
+  margin: 6px 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--fb-ink-soft);
+}
+.ht-fb__list li + li { margin-top: 2px; }
+
+.ht-fb__action {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--fb-font-display, 'Fredoka', system-ui, sans-serif);
+  font-weight: 600;
+  font-size: 0.84rem;
+  color: var(--c);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ht-fb__action:hover { text-decoration-thickness: 2px; }
+
+.ht-fb__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -2px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fb-ink-soft);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.ht-fb__close:hover { background: rgba(127, 127, 127, 0.16); color: var(--fb-ink); }
+
+.ht-fb__action:focus-visible,
+.ht-fb__close:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+
+/* El hilo: tiempo restante del aviso flotante */
+.ht-fb__thread {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 2px;
+  background: var(--c);
+  opacity: 0.55;
+  transform-origin: left center;
+  animation: ht-fb-thread var(--dur, 6000ms) linear forwards;
+}
+@keyframes ht-fb-thread { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* Variante dentro de un formulario o modal: sin sombra, sin hilo */
+.ht-fb--inline { box-shadow: none; }
+
+/* Entrada / salida (responden a una acción de la persona) */
+.ht-fb--enter { animation: ht-fb-in 0.22s ease-out; }
+.ht-fb--leave { animation: ht-fb-out 0.18s ease-in forwards; }
+@keyframes ht-fb-in  { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes ht-fb-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(14px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ht-fb--enter, .ht-fb--leave { animation: none; }
+  .ht-fb__thread { display: none; }
+}
+
+/* ── Errores de campo ─────────────────────────────────────────── */
+/* Bootstrap (.invalid-feedback) y el módulo operario (.ht-field-error) se ven igual */
+.invalid-feedback,
+.ht-field-error {
+  position: relative;
+  margin-top: 0.35rem;
+  padding-left: 1.25rem;
+  color: var(--fb-error);
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.ht-field-error:empty { margin-top: 0; padding-left: 0; }
+.invalid-feedback::before,
+.ht-field-error:not(:empty)::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.1em;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  -webkit-mask: var(--fb-mark) center / contain no-repeat;
+          mask: var(--fb-mark) center / contain no-repeat;
+  --fb-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 15A7 7 0 1 0 8 1a7 7 0 0 0 0 14zM7.25 4.5h1.5V9h-1.5zm0 5.5h1.5v1.5h-1.5z'/%3E%3C/svg%3E");
+}
+
+/* Campo con error: mismo borde y mismo halo en cliente y operario */
+.form-control.is-invalid,
+.form-select.is-invalid,
+.ht-input.is-invalid,
+.was-validated .form-control:invalid,
+.was-validated .form-select:invalid {
+  border-color: var(--fb-error);
+}
+.form-control.is-invalid:focus,
+.form-select.is-invalid:focus,
+.ht-input.is-invalid:focus,
+.was-validated .form-control:invalid:focus,
+.was-validated .form-select:invalid:focus {
+  border-color: var(--fb-error);
+  box-shadow: 0 0 0 0.2rem rgba(180, 35, 58, 0.18);
+}
+[data-bs-theme="dark"] .form-control.is-invalid:focus,
+[data-bs-theme="dark"] .form-select.is-invalid:focus,
+[data-bs-theme="dark"] .ht-input.is-invalid:focus,
+[data-bs-theme="dark"] .was-validated .form-control:invalid:focus,
+[data-bs-theme="dark"] .was-validated .form-select:invalid:focus {
+  box-shadow: 0 0 0 0.2rem rgba(240, 138, 151, 0.22);
+}
+/* Sin los íconos de Bootstrap (el mensaje ya lleva el suyo) */
+.form-control.is-invalid,
+.was-validated .form-control:invalid { background-image: none; padding-right: 0.75rem; }
+.form-select.is-invalid:not([multiple]):not([size]),
+.form-select.is-invalid:not([multiple])[size="1"],
+.was-validated .form-select:invalid:not([multiple]):not([size]),
+.was-validated .form-select:invalid:not([multiple])[size="1"] {
+  --bs-form-select-bg-icon: none;
+  padding-right: 2.25rem;
+}
+
+/* Campo válido tras enviar: neutro. Lo que se señala es lo que falta, no lo que está bien */
+.was-validated .form-control:valid:not(.is-invalid),
+.was-validated .form-select:valid:not(.is-invalid) { border-color: var(--bs-border-color); }
+.was-validated .form-control:valid:not(.is-invalid) { background-image: none; padding-right: 0.75rem; }
+.was-validated .form-select:valid:not(.is-invalid):not([multiple]):not([size]),
+.was-validated .form-select:valid:not(.is-invalid):not([multiple])[size="1"] {
+  --bs-form-select-bg-icon: none;
+  padding-right: 2.25rem;
+}
+.was-validated .form-control:valid:not(.is-invalid):focus,
+.was-validated .form-select:valid:not(.is-invalid):focus {
+  border-color: var(--bs-focus-ring-color, #86b7fe);
+  box-shadow: 0 0 0 0.2rem rgba(57, 91, 100, 0.2);
+}
+.was-validated .form-control:valid ~ .valid-feedback,
+.was-validated .form-select:valid ~ .valid-feedback { display: none; }
+
+/* Un campo marcado a mano (.is-invalid) conserva el error aunque el navegador lo dé por válido
+   (p. ej. el rango de fechas, que es readonly) */
+.was-validated .form-control.is-invalid,
+.was-validated .form-select.is-invalid,
+.was-validated .ht-input.is-invalid { border-color: var(--fb-error); }
+.was-validated .form-control.is-invalid:focus,
+.was-validated .form-select.is-invalid:focus,
+.was-validated .ht-input.is-invalid:focus { border-color: var(--fb-error); box-shadow: 0 0 0 0.2rem rgba(180, 35, 58, 0.18); }
+[data-bs-theme="dark"] .was-validated .form-control.is-invalid:focus,
+[data-bs-theme="dark"] .was-validated .form-select.is-invalid:focus,
+[data-bs-theme="dark"] .was-validated .ht-input.is-invalid:focus { box-shadow: 0 0 0 0.2rem rgba(240, 138, 151, 0.22); }
+.was-validated .form-control.is-invalid ~ .invalid-feedback,
+.was-validated .form-select.is-invalid ~ .invalid-feedback,
+.was-validated .is-invalid ~ .invalid-feedback { display: block; }
+
+/* ── Etiqueta de confirmación (después de registrar algo) ─────── */
+/* Una etiqueta de prenda: borde cosido por dentro, datos en filas punteadas */
+.ht-tag {
+  background: var(--fb-surface);
+  border: 1px solid var(--fb-edge);
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: var(--fb-shadow);
+  color: var(--fb-ink);
+  font-family: var(--fb-font-body, 'Roboto', system-ui, sans-serif);
+}
+.ht-tag__inner {
+  border: 2px dashed rgba(57, 91, 100, 0.4);
+  border-radius: 9px;
+  padding: 26px 22px 22px;
+}
+[data-bs-theme="dark"] .ht-tag__inner { border-color: rgba(165, 201, 202, 0.35); }
+
+.ht-tag__head { text-align: center; }
+.ht-tag__mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  border: 2px dashed var(--fb-success);
+  border-radius: 50%;
+  background: var(--fb-success-bg);
+  color: var(--fb-success);
+  font-size: 1.45rem;
+}
+.ht-tag__title { margin: 0; font-family: var(--fb-font-display, 'Fredoka', system-ui, sans-serif); font-weight: 700; font-size: 1.35rem; line-height: 1.2; }
+.ht-tag__sub { margin: 6px auto 0; max-width: 34ch; color: var(--fb-ink-soft); font-size: 0.88rem; line-height: 1.5; }
+
+.ht-tag__rows { margin: 20px 0 0; }
+.ht-tag__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px dotted var(--fb-edge);
+  font-size: 0.9rem;
+}
+.ht-tag__row:last-child { border-bottom: 0; }
+.ht-tag__row dt { margin: 0; font-weight: 400; color: var(--fb-ink-soft); }
+.ht-tag__row dd { margin: 0; font-weight: 600; text-align: right; }
+.ht-tag__row--total { margin-top: 6px; padding-top: 14px; border-top: 2px dashed var(--fb-edge); border-bottom: 0; }
+.ht-tag__row--total dd { font-family: var(--fb-font-display, 'Fredoka', system-ui, sans-serif); font-size: 1.15rem; }
+.ht-tag .ht-fb { margin-top: 18px; box-shadow: none; }
+
+/* ── Compatibilidad: alertas de Bootstrap ─────────────────────── */
+/* Los avisos fijos que ya existen en las plantillas (.alert .alert-warning, etc.)
+   y los que dibuja el JS de cada módulo llevan la misma puntada y la misma paleta,
+   sin tocar su marcado ni sus ids. */
+.alert {
+  --c: var(--fb-info);
+  --bg: var(--fb-info-bg);
+  position: relative;
+  padding: 0.8rem 1rem;
+  padding-left: 1.6rem !important;   /* gana a .px-3 / .ps-* para no pegar el texto a la puntada */
+  border: 1px solid var(--fb-edge);
+  border-radius: 10px;
+  background-color: var(--fb-surface);
+  background-image: linear-gradient(var(--bg), var(--bg));
+  color: var(--fb-ink);
+  overflow: hidden;
+}
+.alert::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(to bottom, var(--c) 0 7px, transparent 7px 12px);
+}
+.alert.alert-success { --c: var(--fb-success); --bg: var(--fb-success-bg); }
+.alert.alert-danger  { --c: var(--fb-error);   --bg: var(--fb-error-bg); }
+.alert.alert-warning { --c: var(--fb-warning); --bg: var(--fb-warning-bg); }
+.alert.alert-info,
+.alert.alert-primary { --c: var(--fb-info);    --bg: var(--fb-info-bg); }
+.alert.alert-light,
+.alert.alert-secondary { --c: var(--fb-ink-soft); --bg: rgba(127, 127, 127, 0.08); }
+.alert .alert-link { color: var(--c); font-weight: 600; }
+.alert > .bi:first-child { color: var(--c); }

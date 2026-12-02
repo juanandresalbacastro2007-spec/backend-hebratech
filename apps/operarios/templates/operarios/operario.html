@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="{% static 'css/operarios/operario-shell.css' %}?v={% now 'U' %}" />
     <!-- Modal "Editar perfil" (compartido con el módulo administrador) -->
     <link rel="stylesheet" href="{% static 'css/administrador/perfil-modal.css' %}?v={% now 'U' %}" />
-    <link rel="stylesheet" href="{% static 'css/feedback.css' %}?v=1" />
+    <link rel="stylesheet" href="{% static 'css/feedback.css' %}?v=3" />
     <link rel="icon" type="image/png" href="{% static 'img/fondo_logo.jpg' %}" />
 
     <!-- Tema y estado de la barra lateral: se aplican antes de pintar para evitar parpadeo -->
@@ -358,6 +358,7 @@
             <div class="ht-form-group" id="finishNotesGroup" style="display:none;">
               <label class="ht-label" for="finishNotes">Describe el inconveniente <span class="ht-required">*</span></label>
               <textarea id="finishNotes" class="ht-input ht-textarea" rows="2" placeholder="Notas sobre el lote o novedades…"></textarea>
+              <div class="ht-field-error" id="err-finish"></div>
             </div>
           </div>
           <div class="modal-footer ht-modal-footer">
