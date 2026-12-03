@@ -499,7 +499,7 @@ def usuario_crear(request):
         # La fecha se guarda con el ORM para respetar la zona horaria (USE_TZ=True).
         Usuario.objects.filter(idUsuario=id_nuevo).update(emailVerificadoEn=timezone.now())
 
-        messages.success(request, f'Usuario {nombre} {apellido} creado correctamente.')
+        messages.success(request, f'Usuario creado\n{nombre} {apellido} quedó registrado en el sistema.')
         return redirect('admin_usuarios')
 
     return render(request, 'administrador/usuario_form.html', {
@@ -574,7 +574,7 @@ def usuario_editar(request, idUsuario):
             operario_obj.especialidad = especialidad
             operario_obj.save(update_fields=['especialidad'])
 
-        messages.success(request, f'Usuario {nombre} actualizado correctamente.')
+        messages.success(request, f'Usuario actualizado\nLos cambios de {nombre} quedaron guardados.')
         return redirect('admin_usuarios')
 
     operario_actual = Operario.objects.filter(idUsuario=usuario_editar_obj).first()
@@ -721,7 +721,7 @@ def orden_editar(request, idOrden):
             metodo()
 
         orden.save()
-        messages.success(request, f'La orden #{idOrden} se ha modificado con éxito.')
+        messages.success(request, f'Orden #{idOrden} actualizada\nLos cambios quedaron guardados.')
 
     return redirect('admin_ordenes')
 
@@ -731,7 +731,7 @@ def orden_eliminar(request, idOrden):
     try:
         orden = get_object_or_404(Orden, pk=idOrden)
         orden.delete()
-        messages.success(request, f'La orden #{idOrden} se eliminó correctamente.')
+        messages.success(request, f'Orden #{idOrden} eliminada')
     except Exception as e:
         logger.exception('Error eliminando orden')
         messages.error(request, 'No se pudo eliminar la orden\nIntenta de nuevo; si se repite, revisa el registro del servidor.')
@@ -896,8 +896,7 @@ def tarea_asignar(request):
             )
             messages.success(
                 request,
-                f'{mensaje_tarea}Se crearon {len(asignaciones_creadas)} asignación(es) correctamente. '
-                f'Tarea asignada a: {nombres}.'
+                f'Tarea asignada\n{mensaje_tarea}Se crearon {len(asignaciones_creadas)} asignación(es) para: {nombres}.'
             )
             return redirect('admin_tareas')
 
@@ -982,7 +981,7 @@ def tarea_editar(request, idAsignacion):
                 from apps.produccion.services import recalcular_produccion_desde_tareas
                 recalcular_produccion_desde_tareas(id_produccion)
 
-            messages.success(request, f'Asignación #{idAsignacion} actualizada correctamente.')
+            messages.success(request, f'Asignación #{idAsignacion} actualizada')
         except Exception as e:
             logger.exception('Error actualizando asignación')
             messages.error(request, 'No se pudo actualizar la asignación\nIntenta de nuevo; si se repite, revisa el registro del servidor.')
@@ -996,7 +995,7 @@ def tarea_eliminar(request, idAsignacion):
         try:
             asignacion = get_object_or_404(AsignacionTarea, pk=idAsignacion)
             asignacion.delete()
-            messages.success(request, f'Asignación #{idAsignacion} eliminada correctamente.')
+            messages.success(request, f'Asignación #{idAsignacion} eliminada')
         except Exception as e:
             logger.exception('Error eliminando asignación')
             messages.error(request, 'No se pudo eliminar la asignación\nIntenta de nuevo; si se repite, revisa el registro del servidor.')
@@ -1062,7 +1061,7 @@ def incidencia_editar(request, idIncidencia):
         incidencia.respuesta = nueva_respuesta
 
         incidencia.save()
-        messages.success(request, f'Incidencia #{idIncidencia} actualizada correctamente.')
+        messages.success(request, f'Incidencia #{idIncidencia} actualizada')
     return redirect('admin_incidencias')
 
 
@@ -1072,7 +1071,7 @@ def incidencia_eliminar(request, idIncidencia):
         try:
             incidencia = get_object_or_404(Incidencia, pk=idIncidencia)
             incidencia.delete()
-            messages.success(request, f'Incidencia #{idIncidencia} eliminada correctamente.')
+            messages.success(request, f'Incidencia #{idIncidencia} eliminada')
         except Exception as e:
             logger.exception('Error eliminando incidencia')
             messages.error(request, 'No se pudo eliminar la incidencia\nIntenta de nuevo; si se repite, revisa el registro del servidor.')
@@ -1121,12 +1120,12 @@ def factura_marcar_pagada(request, idFactura):
         try:
             factura = get_object_or_404(Factura, pk=idFactura)
             if factura.estado == 'Pagada':
-                messages.warning(request, f'La factura {factura.numeroFactura} ya estaba marcada como pagada.')
+                messages.warning(request, f'Factura {factura.numeroFactura}\nYa estaba marcada como pagada.')
             else:
                 factura.estado = 'Pagada'
                 factura.fechaPago = timezone.now()
                 factura.save()
-                messages.success(request, f'Factura {factura.numeroFactura} marcada como pagada.')
+                messages.success(request, f'Factura {factura.numeroFactura} pagada\nSe registró la fecha y hora de pago.')
         except Exception as e:
             logger.exception('Error actualizando factura')
             messages.error(request, 'No se pudo actualizar la factura\nIntenta de nuevo; si se repite, revisa el registro del servidor.')
@@ -1438,7 +1437,7 @@ def crear_material(request):
     Material.objects.create(proveedor=proveedor_obj, **datos)
     messages.success(
         request,
-        f"Material '{datos['nombreMaterial']}' registrado (proveedor: {proveedor_obj.nombreEmpresa})."
+        f"Material registrado\n{datos['nombreMaterial']}, proveedor {proveedor_obj.nombreEmpresa}."
     )
     return _volver_a_inventario('materiales')
 
@@ -1461,7 +1460,7 @@ def editar_material(request, pk):
         setattr(material, campo, valor)
     material.save()
 
-    messages.success(request, f"Material '{material.nombreMaterial}' actualizado correctamente.")
+    messages.success(request, f"Material actualizado\nLos cambios de {material.nombreMaterial} quedaron guardados.")
     return _volver_a_inventario('materiales')
 
 
@@ -1475,7 +1474,7 @@ def eliminar_material(request, pk):
             # en tareas (FK), y evitamos que el ORM borre en cascada otras tablas.
             with transaction.atomic(), connection.cursor() as cursor:
                 cursor.execute("DELETE FROM materiales WHERE idMaterial = %s", [material.pk])
-            messages.success(request, f"Material '{nombre}' eliminado correctamente.")
+            messages.success(request, f"Material eliminado\n{nombre} ya no está en el listado.")
         except IntegrityError:
             messages.error(
                 request,
@@ -1561,7 +1560,7 @@ def producto_crear(request):
     producto = Producto.objects.create(**datos)
     messages.success(
         request,
-        f"Producto '{producto.nombre}' registrado en el catálogo. Ya puedes agregarlo al inventario."
+        f"Producto registrado\n{producto.nombre} ya está en el catálogo y puedes agregarlo al inventario."
     )
     return _volver_a_inventario('catalogo')
 
@@ -1580,7 +1579,7 @@ def producto_editar(request, pk):
         setattr(producto, campo, valor)
     producto.save()
 
-    messages.success(request, f"Producto '{producto.nombre}' actualizado correctamente.")
+    messages.success(request, f"Producto actualizado\nLos cambios de {producto.nombre} quedaron guardados.")
     return _volver_a_inventario('catalogo')
 
 
@@ -1609,7 +1608,7 @@ def producto_eliminar(request, pk):
         # (p. ej. inventario); aquí lo protegen las FK de la base de datos.
         with transaction.atomic(), connection.cursor() as cursor:
             cursor.execute("DELETE FROM productos WHERE idProducto = %s", [producto.pk])
-        messages.success(request, f"Producto '{nombre}' eliminado del catálogo.")
+        messages.success(request, f"Producto eliminado\n{nombre} ya no está en el catálogo.")
     except IntegrityError:
         messages.error(
             request,
@@ -1711,7 +1710,7 @@ def crear_inventario(request):
 
     messages.success(
         request,
-        f"Producto '{producto.nombre}' agregado al inventario para '{cliente_obj}'."
+        f"Producto agregado al inventario\n{producto.nombre}, para {cliente_obj}."
     )
     return redirect('admin_inventario')
 
@@ -1795,7 +1794,7 @@ def editar_inventario(request, pk):
                         motivo='Edición manual del registro de inventario',
                         usuarioId_id=request.session.get('usuario_id'),
                     )
-            messages.success(request, f"Registro de inventario #{item.idInventario} actualizado.")
+            messages.success(request, f"Registro de inventario #{item.idInventario} actualizado")
         except IntegrityError:
             messages.error(
                 request,
@@ -1811,7 +1810,7 @@ def eliminar_inventario(request, pk):
     if request.method == 'POST':
         id_inv = item.idInventario
         item.delete()
-        messages.success(request, f"Registro de inventario #{id_inv} eliminado.")
+        messages.success(request, f"Registro de inventario #{id_inv} eliminado")
     return redirect('admin_inventario')
 
 
@@ -1857,7 +1856,7 @@ def registrar_egreso(request, pk):
 
         messages.success(
             request,
-            f"Se registraron {cantidad} unidades egresadas de '{item.producto.nombre}'. "
+            f"Egreso registrado\n{cantidad} unidades de {item.producto.nombre}. "
             f"Disponible actual: {item.cantidadDisponible}."
         )
 
@@ -1907,9 +1906,9 @@ def registrar_egresos_masivo(request):
                         continue
 
         if egresos_realizados > 0:
-            messages.success(request, f"Se registraron exitosamente {egresos_realizados} egresos de inventario.")
+            messages.success(request, f"Egresos registrados\nSe registraron {egresos_realizados} egresos de inventario.")
         else:
-            messages.warning(request, "No se ingresó ninguna cantidad a egresar mayor a 0.")
+            messages.warning(request, "Sin egresos\nNo se ingresó ninguna cantidad mayor a 0 para egresar.")
 
     return redirect('admin_inventario')
 

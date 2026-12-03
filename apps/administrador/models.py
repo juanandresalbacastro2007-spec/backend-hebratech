@@ -2,10 +2,7 @@
 #
 # ── FUENTE ÚNICA DE VERDAD ────────────────────────────────────────
 # Este archivo consolida los modelos que antes estaban duplicados en
-# apps.clientes.models y apps.operarios.models (Usuario, Cliente,
-# Operario, Producto, Orden, AsignacionTarea, Tarea, Incidencia).
-# clientes/models.py y operarios/models.py ahora IMPORTAN de acá en
-# vez de redefinir sus propias clases sobre las mismas tablas MySQL.
+# apps.clientes.models y apps.operarios.models.
 # ───────────────────────────────────────────────────────────────────
 
 from django.db import models
@@ -84,10 +81,6 @@ class Cliente(models.Model):
 
 
 class Operario(models.Model):
-    # ── FUENTE ÚNICA de las especialidades válidas ─────────────────
-    # La usan: usuario_form.html (admin), usuario_crear/usuario_editar
-    # (admin) y api_editar_perfil (operarios). Para agregar una nueva,
-    # basta con añadirla aquí.
     ESPECIALIDADES = [
         'Corte', 'Confección', 'Bordado', 'Estampado',
         'Planchado', 'Control de Calidad', 'Empaque', 'General',
@@ -155,10 +148,6 @@ class AsignacionTarea(models.Model):
         on_delete=models.CASCADE,
         db_column='idTarea'
     )
-
-    # ── VÍNCULO REAL con la orden de producción ────────────────────
-    # Vive en la ASIGNACIÓN (no en el catálogo de Tarea), así que
-    # reutilizar la misma tarea en varias OP es seguro.
     idOrdenProduccion = models.ForeignKey(
         'produccion.OrdenProduccion',
         on_delete=models.SET_NULL,
@@ -166,7 +155,6 @@ class AsignacionTarea(models.Model):
         null=True, blank=True,
         related_name='asignaciones_tareas',
     )
-
     idOperario = models.ForeignKey(
         Operario,
         on_delete=models.CASCADE,
@@ -234,13 +222,16 @@ class Orden(models.Model):
     )
     nombreProducto = models.CharField(max_length=150, null=True, blank=True, db_column='nombreProducto')
     fechaCreacion = models.DateField(auto_now_add=True)
-    fechaEstimadaInicio = models.DateField(null=True, blank=True) 
+    fechaEstimadaInicio = models.DateField(null=True, blank=True)
     fechaEntregaEstimada = models.DateField(null=True, blank=True)
     instrucciones = models.CharField(max_length=1000)
     cantidad = models.IntegerField(null=True, blank=True)
     precioUnitario = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     prioridad = models.CharField(max_length=10, choices=PRIORIDAD_CHOICES, default='Normal')
     estado = FSMField(default='Pendiente', choices=ESTADO_CHOICES)
+
+    # NOTA: 'subtotal' NO se declara. Tu BD real no lo tiene y Django no lo necesita;
+    # el subtotal se calcula en Python cuando hace falta (facturas, reportes).
 
     history = HistoricalRecords()
 
@@ -250,6 +241,14 @@ class Orden(models.Model):
 
     def __str__(self):
         return f'Orden #{self.idOrden} — {self.estado}'
+
+    @property
+    def subtotal_calculado(self):
+        """Subtotal calculado en Python (no depende de columna en BD)."""
+        try:
+            return (self.precioUnitario or 0) * (self.cantidad or 0)
+        except (TypeError, ValueError):
+            return 0
 
     @transition(field=estado, source='Pendiente', target='Procesando')
     def marcar_en_produccion(self):
@@ -323,7 +322,8 @@ class Factura(models.Model):
     numeroFactura = models.CharField(max_length=30, unique=True)
     fechaEmision = models.DateTimeField(auto_now_add=True)
     fechaPago = models.DateTimeField(null=True, blank=True)
-    rutaPDF = models.CharField(max_length=255)
+    # null=True: el PDF puede no estar generado todavía (WeasyPrint no disponible, etc.).
+    rutaPDF = models.CharField(max_length=255, null=True, blank=True)
     total = models.DecimalField(max_digits=10, decimal_places=2)
     estado = models.CharField(max_length=20, choices=ESTADO_CHOICES, default='Emitida')
 
@@ -337,7 +337,6 @@ class Factura(models.Model):
 
 class Inventario(models.Model):
     idInventario = models.AutoField(primary_key=True)
-
     producto = models.ForeignKey(
         Producto,
         on_delete=models.CASCADE,
@@ -350,7 +349,6 @@ class Inventario(models.Model):
         null=True, blank=True,
         related_name='inventarios'
     )
-
     cantidadDisponible = models.IntegerField(default=0)
     minimoDefinido = models.IntegerField(default=0)
     nivelStock = models.IntegerField(null=True, blank=True, default=0)
@@ -373,7 +371,6 @@ class Inventario(models.Model):
 class Material(models.Model):
     idMaterial = models.AutoField(primary_key=True)
     nombreMaterial = models.CharField(max_length=150)
-
     proveedor = models.ForeignKey(
         'proveedores.Proveedor',
         on_delete=models.SET_NULL,
@@ -381,7 +378,6 @@ class Material(models.Model):
         null=True, blank=True,
         related_name='materiales'
     )
-
     descripcion = models.TextField(null=True, blank=True)
     stockActual = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     stockMinimo = models.DecimalField(max_digits=10, decimal_places=2, default=0)
@@ -404,30 +400,30 @@ class MovimientoStock(models.Model):
         ('AJUSTE',  'Ajuste'),
     ]
 
-    idMovimiento   = models.AutoField(primary_key=True)
-    idInventario   = models.ForeignKey(
+    idMovimiento = models.AutoField(primary_key=True)
+    idInventario = models.ForeignKey(
         'Inventario',
         on_delete=models.CASCADE,
         db_column='idInventario',
         related_name='movimientos'
     )
     tipoMovimiento = models.CharField(max_length=10, choices=TIPO_CHOICES)
-    cantidad       = models.IntegerField(
+    cantidad = models.IntegerField(
         help_text='Positivo para ENTRADA; negativo para SALIDA/AJUSTE'
     )
-    motivo         = models.CharField(max_length=200, default='', blank=True)
-    usuarioId      = models.ForeignKey(
+    motivo = models.CharField(max_length=200, default='', blank=True)
+    usuarioId = models.ForeignKey(
         'Usuario',
         on_delete=models.SET_NULL,
         db_column='usuarioId',
         null=True, blank=True,
         related_name='movimientos_stock'
     )
-    fecha          = models.DateTimeField(auto_now_add=True)
+    fecha = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = 'movimientos_stock'
-        managed  = False
+        managed = False
         ordering = ['-fecha']
 
     def __str__(self):

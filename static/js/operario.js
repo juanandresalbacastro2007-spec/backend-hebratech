@@ -125,7 +125,10 @@ document.addEventListener('DOMContentLoaded', () => {
         return { cls: '', texto: 'Vence ' + lim.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) };
     }
 
-    // El filtro de proceso se arma con los procesos que realmente tienen las tareas
+    // ── Filtro toolbar: procesos reales de las tareas del Kanban ──
+    // IMPORTANTE: esta función se llama desde renderizarKanban().
+    // No renombrar. La del modal de historial se llama
+    // poblarFiltroProcesoHistorial() para no chocar (ver sección 10).
     function poblarFiltroProceso(tareas) {
         const sel = document.getElementById('filterProcess');
         if (!sel) return;
@@ -824,9 +827,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 let valido = true;
                 document.getElementById('err-tipo').textContent = '';
-        document.getElementById('reportTipo').classList.remove('is-invalid');
+                document.getElementById('reportTipo').classList.remove('is-invalid');
                 document.getElementById('err-desc').textContent = '';
-        document.getElementById('reportDesc').classList.remove('is-invalid');
+                document.getElementById('reportDesc').classList.remove('is-invalid');
 
                 if (!tipo) {
                     document.getElementById('err-tipo').textContent = 'Selecciona un tipo de incidencia.';
@@ -995,23 +998,28 @@ document.addEventListener('DOMContentLoaded', () => {
             ?.addEventListener('change', aplicarFiltros);
         document.getElementById('filterProcess')
             ?.addEventListener('change', aplicarFiltros);
+        // Opcional: filtro de estado en el toolbar (si existe el select)
+        document.getElementById('filterEstado')
+            ?.addEventListener('change', aplicarFiltros);
     }
 
     function aplicarFiltros() {
         const texto  = (document.getElementById('searchInput')?.value || '').toLowerCase();
         const prio   = document.getElementById('filterPrio')?.value || '';
         const proc   = document.getElementById('filterProcess')?.value || '';
+        const estado = document.getElementById('filterEstado')?.value || '';
 
         document.querySelectorAll('.ht-card').forEach(card => {
             const id     = card.getAttribute('data-id-asignacion');
             const t      = cacheTareas[id];
             if (!t) return;
 
-            const matchTexto = !texto || (t.nombreTarea || '').toLowerCase().includes(texto) || (t.proceso || '').toLowerCase().includes(texto);
-            const matchPrio  = !prio  || t.prioridad === prio;
-            const matchProc  = !proc  || t.proceso   === proc;
+            const matchTexto  = !texto  || (t.nombreTarea || '').toLowerCase().includes(texto) || (t.proceso || '').toLowerCase().includes(texto);
+            const matchPrio   = !prio   || t.prioridad === prio;
+            const matchProc   = !proc   || t.proceso   === proc;
+            const matchEstado = !estado || t.estado    === estado;
 
-            card.style.display = (matchTexto && matchPrio && matchProc) ? '' : 'none';
+            card.style.display = (matchTexto && matchPrio && matchProc && matchEstado) ? '' : 'none';
         });
 
         actualizarEmptyStates();
@@ -1052,7 +1060,11 @@ document.addEventListener('DOMContentLoaded', () => {
             stat(medibles.length ? `${aTiempo} de ${medibles.length}` : '—', 'Dentro del tiempo estimado');
     }
 
-    function poblarFiltroProceso(todas) {
+    // ── Filtro del MODAL DE HISTORIAL: procesos reales de las tareas completadas ──
+    // IMPORTANTE: nombre distinto de poblarFiltroProceso() (la del toolbar).
+    // Antes se llamaba igual y la declaración de esta función sobrescribía
+    // a la del toolbar por hoisting, dejando #filterProcess vacío.
+    function poblarFiltroProcesoHistorial(todas) {
         const sel = document.getElementById('histFiltroProceso');
         if (!sel) return;
         const procesos = [...new Set(todas.map(t => t.proceso).filter(Boolean))].sort();
@@ -1150,7 +1162,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function abrirHistorialTareas() {
-        poblarFiltroProceso(tareasCompletadas());
+        poblarFiltroProcesoHistorial(tareasCompletadas());   // ← renombrada
         renderizarHistorialTareas();
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modalHistorialTareas')).show();
     }
@@ -1186,7 +1198,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ═══════════════════════════════════════════════════════════
-    // 10b. MODAL DE TAREAS PENDIENTES / EN PROCESO  (NUEVO)
+    // 10b. MODAL DE TAREAS PENDIENTES / EN PROCESO
     // ═══════════════════════════════════════════════════════════
 
     const ORDEN_PRIO = { Urgente: 0, Alta: 1, Media: 2, Normal: 3 };

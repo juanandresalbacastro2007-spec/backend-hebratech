@@ -1,5 +1,6 @@
 from pathlib import Path
 from decouple import config, Csv
+import os # Necesario para la configuración de GTK
 
 # --- RUTAS PRINCIPALES ---
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -21,7 +22,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'django.contrib.sites',
-    'django.contrib.humanize',  # Requerido por allauth
+    'django.contrib.humanize',
 
     # Librerías de Autenticación y API
     'rest_framework',
@@ -100,9 +101,11 @@ if DB_ENGINE == 'mysql':
         }
     }
 
+    # Parches de compatibilidad para MySQL
     from django.db.backends.mysql.features import DatabaseFeatures
     from django.db.backends.mysql.base import DatabaseWrapper
 
+    # Evita que Django intente usar RETURNING en INSERTs (rompe con columnas GENERATED)
     DatabaseFeatures.can_return_rows_from_bulk_insert = False
     DatabaseFeatures.has_select_for_update_returning = False
     DatabaseFeatures._mysql_storage_engine = property(lambda self: "InnoDB")
@@ -146,24 +149,6 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # =============================================================================
 # CONFIGURACIÓN DE CORREO ELECTRÓNICO
 # =============================================================================
-# ⚠️ IMPORTANTE sobre PythonAnywhere:
-#   - El plan FREE **bloquea** SMTP (puertos 25, 465, 587, 2525) hacia el exterior.
-#   - Por eso el default es "console": imprime el correo entero en el log de
-#     PythonAnywhere. Esto permite probar el flujo completo sin enviar correo real.
-#   - Para envío real, usa un proveedor con API HTTP (SendGrid, Brevo, Resend)
-#     o pide whitelist a PythonAnywhere (solo cuentas de pago).
-#
-# Variables de entorno (.env):
-#   EMAIL_BACKEND        = django.core.mail.backends.console.EmailBackend  (default)
-#                        | django.core.mail.backends.smtp.EmailBackend
-#   EMAIL_HOST           = smtp.sendgrid.net | smtp-relay.brevo.com | ...
-#   EMAIL_PORT           = 587 | 2525 | 465
-#   EMAIL_USE_TLS        = True | False
-#   EMAIL_USE_SSL        = True | False
-#   EMAIL_HOST_USER      = usuario del proveedor
-#   EMAIL_HOST_PASSWORD  = API key del proveedor
-#   DEFAULT_FROM_EMAIL   = 'HebraTech <no-reply@tudominio.com>'
-# =============================================================================
 EMAIL_BACKEND = config(
     'EMAIL_BACKEND',
     default='django.core.mail.backends.console.EmailBackend',
@@ -173,7 +158,7 @@ EMAIL_HOST = config('EMAIL_HOST', default='smtp.gmail.com')
 EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
 EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
 EMAIL_USE_SSL = config('EMAIL_USE_SSL', default=False, cast=bool)
-EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=10, cast=int)  # segundos
+EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=10, cast=int)
 
 EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
@@ -210,10 +195,7 @@ SOCIALACCOUNT_AUTO_SIGNUP = False
 # --- CONFIGURACIÓN DE LOGIN SOCIAL CON GOOGLE ---
 SOCIALACCOUNT_PROVIDERS = {
     'google': {
-        'SCOPE': [
-            'profile',
-            'email',
-        ],
+        'SCOPE': ['profile', 'email'],
         'AUTH_PARAMS': {
             'access_type': 'online',
             'prompt': 'select_account',
@@ -225,8 +207,6 @@ ACCOUNT_PREVENT_ENUMERATION = False
 ACCOUNT_EMAIL_UNKNOWN_ACCOUNTS = False
 
 # --- LOGGING ---
-# Los errores que las vistas registran con logger.exception(...) salen por consola
-# (en PythonAnywhere: pestaña Web > Error log).
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -250,3 +230,18 @@ if not DEBUG:
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+
+# =============================================================================
+# CONFIGURACIÓN PARA WEASYPRINT EN WINDOWS
+# =============================================================================
+# WeasyPrint requiere las librerías GTK/Pango instaladas.
+# En Windows, forzamos a Python a encontrarlas en la ruta por defecto.
+if os.name == 'nt':
+    _gtk_path = r'C:\Program Files\GTK3-Runtime Win64\bin'
+    if os.path.isdir(_gtk_path):
+        try:
+            os.add_dll_directory(_gtk_path)
+        except AttributeError:
+            pass
+        os.environ['PATH'] = _gtk_path + os.pathsep + os.environ.get('PATH', '')
+        os.environ['WEASYPRINT_DLL_DIRECTORIES'] = _gtk_path
